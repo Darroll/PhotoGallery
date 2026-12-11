@@ -2,6 +2,10 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.12.1
+
+- **Start over** in a gallery's **Players** section now always shows, even before any check has run. It is greyed out only while a check is running.
+
 ## 2.12.0
 
 - **Galleries with no edited photos yet show the RAW files.** Until you export edited pictures, a gallery (or a section of one, like a single game) now shows its RAW frames instead of "Nothing to show", even with **Curated only** on. They show the full-size JPEG the camera stores inside each RAW, with a small **RAW** badge. Where a section has edited photos, **Curated only** still hides its unedited frames as before.
