@@ -19,7 +19,9 @@ public static class AdminApi
         string? Password, bool? AllowDownload, bool? AllowRaw, bool? AllowZip, bool? AllowGuestUpload, bool? AllowLikes, bool? ShowLikeCounts, bool? AllowComments, bool? AllowFeedback,
         bool? WatermarkView, bool? WatermarkDownload, RawMatch? RawMatchMode,
         bool? HideRawOnly, GallerySort? SortMode, bool? SortDesc, string? EventDate, string? Location,
-        string? AllowedSizes, string? AllowedFormats, string? ExpiresAt, List<LinkItem>? FootageLinks, List<SectionItem>? Sections, string? EventEndDate, CoverMode? CoverMode, string? PresetId = null, string? Season = null);
+        string? AllowedSizes, string? AllowedFormats, string? ExpiresAt, List<LinkItem>? FootageLinks, List<SectionItem>? Sections, string? EventEndDate, CoverMode? CoverMode, string? PresetId = null, string? Season = null, GalleryTeamChoice? Team = null);
+    /// <summary>The team in a new gallery and the jersey it wore (a jersey set's name, or empty for any of them). Id null means no team.</summary>
+    record GalleryTeamChoice(int? Id, string? Kit);
     record SectionItem(string? Folder, string? Title, List<LinkItem>? Links);
     record LinkRawInput(int RawPhotoId);
     record CommentSwitch(bool Off);
@@ -312,6 +314,14 @@ public static class AdminApi
             var maxOrder = await db.Galleries.AnyAsync() ? await db.Galleries.MaxAsync(x => x.SortOrder) : -1;
             var g = new Gallery { SortOrder = maxOrder + 1, Title = input.Title.Trim(), Slug = slug, Folder = cfg.Rel(dir), Description = input.Description ?? "" };
             if (preset != null) await GalleryPresets.ApplyAsync(db, preset, g);
+            // the team and jersey chosen in the New gallery form win over the preset's, so the first check reads the right colours
+            if (input.Team != null)
+            {
+                if (input.Team.Id != null && !await db.Teams.AnyAsync(t => t.Id == input.Team.Id)) return Results.BadRequest("That team no longer exists. Reload the page.");
+                g.TeamId = input.Team.Id;
+                var kit = (input.Team.Kit ?? "").Trim();
+                g.TeamKit = g.TeamId == null ? "" : kit.Length > 200 ? kit[..200] : kit;
+            }
             if (input.Visibility != null) g.Visibility = input.Visibility.Value;
             if (input.AllowDownload != null) g.AllowDownload = input.AllowDownload.Value;
             if (input.AllowRaw != null) g.AllowRaw = input.AllowRaw.Value;
