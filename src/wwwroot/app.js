@@ -635,7 +635,7 @@ let G = null;            // current gallery payload
 let sel = new Set();     // photo ids chosen for a download
 let favs = new Set();    // this visitor's favorite photo ids
 const viewKind = () => (innerWidth <= 700 ? 'mid' : 'view');   // phones get the lighter 1280px image
-const photoUrl = (p, kind) => `/img/${p.id}/${kind}`;
+const photoUrl = (p, kind) => `/img/${p.id}/${kind}` + (p.rawOnly ? '?raw=1' : '');   // a RAW frame's picture has its own address, so browsers fetch the edited one once it turns up
 
 async function toggleFav(p) {
   if (G.allowLikes === false) return;
@@ -726,7 +726,13 @@ async function viewGallery(app, slug) {
   }
 
   const approved = G.photos.filter(p => p.approved || G.admin);
-  const rawOnlyCount = approved.filter(p => p.rawOnly).length;
+  // The Curated filter hides an unedited RAW frame only where an edited photo can show instead: a section (or a gallery without
+  // sections) with no edited photos yet shows its RAW frames, so parents always have something to look at.
+  const scopeOf = (p) => (p.section || '').toLowerCase();
+  const editedIn = new Set(approved.filter(p => p.approved && !p.rawOnly).map(scopeOf));
+  const hideable = (p) => p.rawOnly && editedIn.has(scopeOf(p));
+  G.hidesRaw = hideable;
+  const rawOnlyCount = approved.filter(hideable).length;
   let selectMode = false, favOnly = false, likedFirst = false;
 
   // Player filter: a chip per player tagged in this gallery; picking one shows only that player's photos. The pick is
@@ -763,7 +769,7 @@ async function viewGallery(app, slug) {
   const playerBar = players.length ? h('div', { class: 'player-bar', role: 'group', 'aria-label': 'Show photos of one player' }) : null;
   const renderPlayers = () => {
     if (!playerBar) return;
-    const n = player ? approved.filter(p => p.approved && hasTag(p, player.tag) && !(curated.checked && p.rawOnly)).length : 0;
+    const n = player ? approved.filter(p => p.approved && hasTag(p, player.tag) && !(curated.checked && hideable(p))).length : 0;
     playerBar.replaceChildren(
       h('span', { class: 'player-lead muted', text: 'Players' }),
       h('button', { class: 'player-chip' + (player ? '' : ' on'), 'aria-pressed': player ? 'false' : 'true', text: 'Everyone', onclick: () => pickPlayer(null) }),
@@ -805,7 +811,7 @@ async function viewGallery(app, slug) {
   const likedBtn = h('button', { class: 'hidden', text: '♥ Most liked', title: 'Show the most liked photos first', onclick: () => { likedFirst = !likedFirst; fill(); } });
   const strip = h('section', { class: 'topliked hidden', 'aria-label': 'Most liked photos' });
   const renderLikes = () => {
-    const liked = likesVisible ? approved.filter(p => !p.rawOnly && p.likes > 0) : [];
+    const liked = likesVisible ? approved.filter(p => !hideable(p) && p.likes > 0) : [];
     likedBtn.classList.toggle('hidden', liked.length === 0 || favOnly);
     likedBtn.classList.toggle('on', likedFirst);
     const top = byLikes(liked).slice(0, 6);
@@ -865,7 +871,7 @@ async function viewGallery(app, slug) {
   const tabCounts = (key) => {
     if (favOnly) { const n = inTab(key).filter(p => favs.has(p.id)).length; return { n, total: n }; }
     const all = inTab(key);
-    return { n: curated.checked ? all.filter(p => !p.rawOnly).length : all.length, total: all.length };
+    return { n: curated.checked ? all.filter(p => !hideable(p)).length : all.length, total: all.length };
   };
   const tabCount = (key) => { const c = tabCounts(key); return curated.checked && !favOnly && c.n !== c.total ? `${c.n}/${c.total}` : String(c.n); };
   const tabCountTitle = (key) => { const c = tabCounts(key); return curated.checked && !favOnly && c.n !== c.total ? `${plural(c.n, 'curated photo')} of ${c.total} (the rest are unedited RAW frames)` : plural(c.n, favOnly ? 'favorite' : 'photo'); };
@@ -873,7 +879,7 @@ async function viewGallery(app, slug) {
   function fill() {
     const showRaw = !curated.checked;
     G.curatedOnly = curated.checked && rawOnlyCount > 0;   // downloads of a section, a player or the whole gallery leave out the unedited RAW frames too
-    let photos = showRaw ? approved : approved.filter(p => !p.rawOnly);
+    let photos = showRaw ? approved : approved.filter(p => !hideable(p));
     if (favOnly) photos = approved.filter(p => favs.has(p.id));
     photos = ofPlayer(photos);
     if (likedFirst && !favOnly) photos = byLikes(photos);
@@ -926,7 +932,7 @@ async function viewGallery(app, slug) {
       if (!openSec) grid.replaceChildren(h('p', { class: 'muted', text: none }));
       else {
         const s = openSec;
-        const hiddenRaw = curated.checked ? approved.filter(p => p.rawOnly && secKey(p) === activeSec).length : 0;   // unedited RAW frames the Curated filter is hiding here
+        const hiddenRaw = curated.checked ? approved.filter(p => hideable(p) && secKey(p) === activeSec).length : 0;   // unedited RAW frames the Curated filter is hiding here
         const vids = (s.links || []).filter(l => l.videoId), others = (s.links || []).filter(l => !l.videoId);
         const tilesEl = photos.length ? h('div', { class: 'grid' }, photos.map(makeTile))
           : h('div', { class: 'panel' },
@@ -1183,7 +1189,7 @@ function openDownloadSheet(opts = {}) {
   const scopes = [];
   if (photo) scopes.push(['photo', `This photo – ${photo.name}`]);
   if (opts.section && G.allowZip) scopes.push(['section', `${opts.section.title}${zipWord}`]);
-  const pl = G.player, plCount = pl ? G.photos.filter(p => p.approved && hasTag(p, pl.tag) && !(G.curatedOnly && p.rawOnly)).length : 0;
+  const pl = G.player, plCount = pl ? G.photos.filter(p => p.approved && hasTag(p, pl.tag) && !(G.curatedOnly && (G.hidesRaw ? G.hidesRaw(p) : p.rawOnly))).length : 0;
   if (pl && plCount && G.allowZip) scopes.push(['player', `All photos of ${pl.label} (${plCount})`]);
   if (G.allowZip && sel.size) scopes.push(['selected', `Selected photos (${sel.size})`]);
   if (G.allowZip && favs.size) scopes.push(['favorites', `My favorites (${favs.size})`]);
@@ -1253,7 +1259,7 @@ function openDownloadSheet(opts = {}) {
     if (scope === 'photo') return { ids: [photo.id] };
     if (scope === 'section') return { section: opts.section.folder, curated: !!G.curatedOnly };
     if (scope === 'player') return { player: pl.tag, curated: !!G.curatedOnly };
-    const ids = scope === 'selected' ? [...sel] : scope === 'favorites' ? [...favs] : G.photos.filter(p => p.approved && !p.rawOnly).map(p => p.id);
+    const ids = scope === 'selected' ? [...sel] : scope === 'favorites' ? [...favs] : G.photos.filter(p => p.approved && !(G.curatedOnly && (G.hidesRaw ? G.hidesRaw(p) : p.rawOnly))).map(p => p.id);
     return { ids };
   };
   const phoneOK = phoneSaveSupported();
@@ -4020,7 +4026,7 @@ async function viewGallerySettings(app, id) {
       field('Rescan', h('div', { class: 'row' }, h('button', { text: 'Rescan folder now', onclick: async () => {
         scanMsg.textContent = 'Scanning...';
         const r = await api(`/api/admin/galleries/${g.id}/scan`, { method: 'POST' });
-        scanMsg.textContent = r.ok ? `Added ${r.data.added}, removed ${r.data.removed}; ${r.data.paired} paired with RAW, ${r.data.rawOnly} RAW-only` + (r.data.retimed ? `; read the shooting time of ${r.data.retimed} photos from their RAW files` : '') + (r.data.seconds >= 1 ? ` (took ${r.data.seconds} s)` : '') : (typeof r.data === 'string' ? r.data : 'Failed');
+        scanMsg.textContent = r.ok ? `Added ${r.data.added}, removed ${r.data.removed}; ${r.data.paired} paired with RAW, ${r.data.rawOnly} RAW-only` + (r.data.swapped ? `; ${r.data.swapped} RAW-only photos now show their edited copy` : "") + (r.data.retimed ? `; read the shooting time of ${r.data.retimed} photos from their RAW files` : '') + (r.data.seconds >= 1 ? ` (took ${r.data.seconds} s)` : '') : (typeof r.data === 'string' ? r.data : 'Failed');
       } }), scanMsg), 'Folders are also rescanned automatically.'),
       field('Thumbnails', thumbControl(g), 'Built automatically in the background after each scan. Rebuild after fixing or replacing photos.'),
       field('Delete', h('button', { class: 'danger', text: 'Delete gallery...', onclick: async () => {
@@ -4099,7 +4105,7 @@ async function viewGallerySettings(app, id) {
     h('div', { class: 'form1' },
       field('Match RAW to image by', rawMode, 'Used on rescan. Rescan the folder after changing this.'),
       field('RAW downloads', h('label', {}, allowRaw, ' Let viewers download the RAW file'), 'Blocked while downloads are watermarked.'),
-      field('Curated filter', h('label', {}, hideRaw, ' Hide RAW frames with no edited image until the viewer turns the filter off'))),
+      field('Curated filter', h('label', {}, hideRaw, ' Hide RAW frames with no edited image until the viewer turns the filter off'), 'A section (or a gallery without sections) with no edited photos yet shows its RAW frames anyway.')),
     rawLinker(g));
 
   saveBtn.onclick = async () => {

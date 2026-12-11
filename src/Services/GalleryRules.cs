@@ -166,6 +166,19 @@ public static class GalleryRules
 
     public static string Pretty(string folder) => folder.Length == 0 ? "Other photos" : folder.Replace('_', ' ').Trim();
 
+    /// <summary>
+    /// The "Curated only" filter: leaves out unedited RAW frames, but only where there is something edited to show instead.
+    /// A section (or a gallery without sections) that has no edited photo yet keeps its RAW frames, so it is never empty.
+    /// <paramref name="gallery"/> is every photo the visitor can see in the gallery, before any other filter.
+    /// </summary>
+    public static List<Photo> Curated(Gallery g, IReadOnlyCollection<Photo> gallery, IEnumerable<Photo> photos)
+    {
+        var sections = Sections(g).Count > 0;
+        string Scope(Photo p) => sections ? SectionOf(g, p.RelPath) : "";
+        var edited = gallery.Where(p => p.Approved && !p.RawOnly).Select(Scope).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return photos.Where(p => !p.RawOnly || !edited.Contains(Scope(p))).ToList();
+    }
+
     /// <summary>The first sub folder of the gallery folder that holds this file; "" for a file directly in the gallery folder.</summary>
     public static string SectionOf(Gallery g, string relPath)
     {
