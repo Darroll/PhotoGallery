@@ -4597,7 +4597,7 @@ function playersManager(g) {
         h('button', { text: 'Try on 10 photos', disabled: !ready || running || left === 0, title: 'Check the first 10 photos not checked yet, to see how well it reads your jerseys', onclick: () => start({ limit: 10 }) }),
         h('button', { class: 'primary', text: left > 0 ? `Check ${left} photo${left === 1 ? '' : 's'}` : 'All photos checked', disabled: !ready || running || left === 0, onclick: () => start({}) }),
         d.checked > 0 ? h('button', { text: 'Check all again', disabled: !ready || running, title: 'Look at every photo again, for example after adding players. Rejected suggestions do not come back.', onclick: () => { if (confirm(`Check all ${d.photos} photos again?` + (d.providers.some(p => !/Ollama/.test(p)) ? ' Cloud providers bill each photo.' : ''))) start({ recheck: true }); } }) : null,
-        d.checked > 0 || d.approved > 0 || d.pending.length > 0 ? h('button', { class: 'danger', text: 'Start over…', disabled: running,
+        h('button', { class: 'danger', text: 'Start over…', disabled: running,
           title: 'Remove every player tag and suggestion in this gallery and check every photo again, for example after fixing the jersey',
           onclick: async () => {
             const kit = (d.teamKit || '').trim();
@@ -4608,7 +4608,7 @@ function playersManager(g) {
             if (!res.ok) { msg.textContent = aiErr(res); return; }
             toast(`Removed ${res.data.tags} tag${res.data.tags === 1 ? '' : 's'} and ${res.data.suggestions} suggestion${res.data.suggestions === 1 ? '' : 's'}.` + (res.data.started ? ' Checking every photo again.' : ' ' + (res.data.notStarted || '')));
             load();
-          } }) : null,
+          } }),
         msg),
       progress,
       unknownRows.length ? h('div', {},
