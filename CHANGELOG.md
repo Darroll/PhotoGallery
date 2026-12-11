@@ -8,6 +8,14 @@ Newest first. "Needs attention" marks anything an existing user must do when upd
 - **The edited export takes over the same photo.** When IMG_1234.png turns up next to IMG_1234.CR3 that was showing on its own, the next scan switches that photo to the export instead of making a new one, so its likes, favorites, player tags, caption and description stay. Browsers fetch the new picture straight away. If the export is removed again, the photo goes back to its RAW. The scan message says how many switched.
 - Downloading a whole gallery or section as **Original files** now includes the camera JPEG of each RAW frame that has no edit yet (before, those frames were left out of the ZIP).
 
+## 2.11.0
+
+- **Pick the team and its jersey when you create a gallery.** The **New gallery from a library folder** form now has a team list and, once a team is picked, the jersey it wore (one of the team's jersey sets from the Teams page, or "any of the team's" when you are not sure). Automatic player tagging uses that jersey from the very first check. A preset with a team fills both in, and you can still change them in the gallery's **Players** section.
+- **Start a gallery's player tagging over.** In a gallery's **Players** section, **Start over…** removes every player tag on its photos (including ones you tagged by hand or approved), every suggestion waiting (yours, the model's and parents') and the numbers read that are not on the roster, then checks every photo again with the jersey set now. Use it when a gallery was tagged with the wrong jersey. It asks first, and it cannot be undone.
+  - Tags that are not players' (like "Goal") stay. Numbers you said are not ours stay dismissed.
+  - It waits while a check is running (stop it first). With no AI provider set up, it only clears the tags and the photos wait for **Check**.
+  - Parents who follow a player may get one email listing the photos tagged again, as after any check.
+
 ## 2.10.1
 
 - **Descriptions no longer skip older photos.** In a gallery that checks new photos for players automatically, a photo that was never checked waited for a player check before getting its description. Checks only run on photos a scan has just added (or when you press **Check**), so older photos waited forever: they had no description, yet Settings said **All caught up** because they were not counted as waiting either. Now only a photo added in the last 30 minutes waits for its check; older ones are described straight away (and rewritten with the players' names if a check tags them later).

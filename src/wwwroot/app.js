@@ -2328,7 +2328,7 @@ async function viewAdmin(app) {
   const main = await adminPage(app, 'galleries', 'Galleries');
   if (!main) return;
   const [gals, folders, homeOrder, presets, teamRes] = await Promise.all([api('/api/admin/galleries'), api('/api/admin/folders'), api('/api/admin/settings/home'), api('/api/admin/presets'), api('/api/admin/teams')]);
-  main.append(newGalleryPanel((folders.data || []).filter(f => !f.galleryId).map(f => f.path), presets.ok ? presets.data : null));
+  main.append(newGalleryPanel((folders.data || []).filter(f => !f.galleryId).map(f => f.path), presets.ok ? presets.data : null, teamRes.ok ? teamRes.data : []));
   const list = gals.data || [];
   const heading = h('h2', { text: `Galleries (${list.length})` });
   main.append(heading);
@@ -2441,7 +2441,7 @@ function checkRow(label, checked) {
   return { box, el: h('label', {}, box, ' ' + label) };
 }
 
-function newGalleryPanel(folders, presets) {
+function newGalleryPanel(folders, presets, teams = []) {
   if (!folders.length) return h('div', { class: 'panel' }, h('h3', { text: 'New gallery from a library folder' }), h('p', { class: 'muted', text: 'Every folder in the photo library already has a gallery. Add a new folder to the library, then reload this page.' }));
   const title = h('input', { type: 'text', placeholder: 'Gallery title' });
   const folder = h('select', {}, folders.map(f => h('option', { value: f, text: f })));
@@ -2460,15 +2460,34 @@ function newGalleryPanel(folders, presets) {
     items.map(p => h('option', { value: p.id, text: 'Preset: ' + p.name, selected: p.isDefault })),
     h('option', { value: '', text: 'No preset (standard settings)', selected: !presets.defaultId })) : null;
   const summary = h('div', { class: 'muted' });
+  // the team in the photos and the jersey it wore, so automatic player tagging reads the right colours from the first check
+  const teamSel = teams.length ? h('select', { 'aria-label': 'Team in this gallery' },
+    h('option', { value: '', text: 'No team (players not tagged)' }), teams.map(t => h('option', { value: t.id, text: t.fullName || t.name }))) : null;
+  const kitSel = h('select', { 'aria-label': 'Jersey the team wore', hidden: true });
+  const kitLabel = k => k.name === k.description ? k.name : `${k.name}: ${k.description}`;
+  const fillKits = (want) => {
+    const t = teamSel && teams.find(x => String(x.id) === teamSel.value);
+    const kits = t ? t.kits || [] : [];
+    const cur = (want || '').trim();
+    const named = kits.find(k => k.name.toLowerCase() === cur.toLowerCase());
+    kitSel.replaceChildren(
+      h('option', { value: '', text: kits.length > 1 ? 'Jersey: any of the team\'s (not sure)' : kits.length ? 'Jersey: ' + kitLabel(kits[0]) : 'Jersey: not set (add jerseys on the Teams page)', selected: !cur }),
+      ...(kits.length > 1 ? kits.map(k => h('option', { value: k.name, text: 'Jersey: ' + kitLabel(k), selected: named === k })) : []),
+      cur && !named ? h('option', { value: cur, text: 'Jersey: ' + cur.split(/[:\n]/)[0].trim(), selected: true }) : null);
+    kitSel.hidden = !t;
+  };
+  if (teamSel) teamSel.addEventListener('change', () => fillKits(''));
   const syncPreset = () => {
     const p = preset && items.find(x => x.id === preset.value);
     if (p) vis.value = String(p.visibility);
+    if (teamSel) { teamSel.value = p && p.teamId != null && teams.some(t => t.id === p.teamId) ? String(p.teamId) : ''; fillKits(p && teamSel.value ? p.teamKit : ''); }
     summary.textContent = p ? presetSummary(p) : '';
   };
   if (preset) { preset.addEventListener('change', syncPreset); syncPreset(); }
-  const body = () => ({ title: title.value, folder: folder.value, visibility: Number(vis.value), presetId: preset ? preset.value : '' });
+  const body = () => ({ title: title.value, folder: folder.value, visibility: Number(vis.value), presetId: preset ? preset.value : '',
+    team: teamSel ? { id: teamSel.value ? Number(teamSel.value) : null, kit: teamSel.value ? kitSel.value : '' } : null });
   return h('div', { class: 'panel' }, h('h3', { text: 'New gallery from a library folder' }),
-    h('div', { class: 'row' }, title, folder, preset, vis,
+    h('div', { class: 'row' }, title, folder, preset, teamSel, kitSel, vis,
       h('button', { class: 'primary', text: 'Create & scan', onclick: async () => {
         out.textContent = 'Scanning...';
         const r = await api('/api/admin/galleries', { method: 'POST', body: body() });
@@ -4584,6 +4603,18 @@ function playersManager(g) {
         h('button', { text: 'Try on 10 photos', disabled: !ready || running || left === 0, title: 'Check the first 10 photos not checked yet, to see how well it reads your jerseys', onclick: () => start({ limit: 10 }) }),
         h('button', { class: 'primary', text: left > 0 ? `Check ${left} photo${left === 1 ? '' : 's'}` : 'All photos checked', disabled: !ready || running || left === 0, onclick: () => start({}) }),
         d.checked > 0 ? h('button', { text: 'Check all again', disabled: !ready || running, title: 'Look at every photo again, for example after adding players. Rejected suggestions do not come back.', onclick: () => { if (confirm(`Check all ${d.photos} photos again?` + (d.providers.some(p => !/Ollama/.test(p)) ? ' Cloud providers bill each photo.' : ''))) start({ recheck: true }); } }) : null,
+        d.checked > 0 || d.approved > 0 || d.pending.length > 0 ? h('button', { class: 'danger', text: 'Start over…', disabled: running,
+          title: 'Remove every player tag and suggestion in this gallery and check every photo again, for example after fixing the jersey',
+          onclick: async () => {
+            const kit = (d.teamKit || '').trim();
+            if (!confirm(`Start this gallery's player tagging over?\n\nEvery player tag on its ${d.photos} photos is removed, including ones you tagged by hand or approved, along with every suggestion waiting (yours, the model's and parents') and the numbers not on the roster. Other tags stay.`
+              + (ready ? `\n\nThen every photo is checked again${d.teamId ? ' with the jersey set above (' + (kit ? kit.split(/[:\n]/)[0].trim() : 'any of the team\'s') + ')' : ''}.` + (d.providers.some(p => !/Ollama/.test(p)) ? ' Cloud providers bill each photo.' : '') : '\n\nThe photos then wait for Check.')
+              + '\n\nThis cannot be undone.')) return;
+            const res = await api(`/api/admin/galleries/${g.id}/players/reset`, { method: 'POST' });
+            if (!res.ok) { msg.textContent = aiErr(res); return; }
+            toast(`Removed ${res.data.tags} tag${res.data.tags === 1 ? '' : 's'} and ${res.data.suggestions} suggestion${res.data.suggestions === 1 ? '' : 's'}.` + (res.data.started ? ' Checking every photo again.' : ' ' + (res.data.notStarted || '')));
+            load();
+          } }) : null,
         msg),
       progress,
       unknownRows.length ? h('div', {},
