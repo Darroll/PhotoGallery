@@ -2,7 +2,7 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
-## 2.11.0
+## 2.12.0
 
 - **Galleries with no edited photos yet show the RAW files.** Until you export edited pictures, a gallery (or a section of one, like a single game) now shows its RAW frames instead of "Nothing to show", even with **Curated only** on. They show the full-size JPEG the camera stores inside each RAW, with a small **RAW** badge. Where a section has edited photos, **Curated only** still hides its unedited frames as before.
 - **The edited export takes over the same photo.** When IMG_1234.png turns up next to IMG_1234.CR3 that was showing on its own, the next scan switches that photo to the export instead of making a new one, so its likes, favorites, player tags, caption and description stay. Browsers fetch the new picture straight away. If the export is removed again, the photo goes back to its RAW. The scan message says how many switched.
