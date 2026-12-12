@@ -2,6 +2,11 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.12.2
+
+- **Save changes on a gallery's settings never fails silently.** Pressing it now shows **Saving...**, and if the save can't go through (a dropped connection, a page error, or the server turning it down), the bar says why and keeps your changes, instead of staying on **Unsaved changes** with nothing happening.
+- The "Point this gallery at another folder?" question only comes up when you actually picked another folder. A blocked or dismissed dialog can no longer stop an unrelated save, such as adding a YouTube link.
+
 ## 2.12.1
 
 - **Start over** in a gallery's **Players** section now always shows, even before any check has run. It is greyed out only while a check is running.

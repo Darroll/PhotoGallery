@@ -3920,6 +3920,8 @@ async function viewGallerySettings(app, id) {
   } });
   const scanMsg = h('span', { class: 'muted' });
   const folderSelect = track(h('select', {}, h('option', { value: g.folder, text: g.folder, selected: true })));
+  let folderPicked = false;   // only a folder you picked yourself asks before saving (and moves the gallery)
+  folderSelect.addEventListener('change', () => { folderPicked = true; });
   api('/api/admin/folders').then(fr => {
     const free = (fr.data || []).filter(f => !f.galleryId && f.path !== g.folder).map(f => f.path);
     folderSelect.append(...free.map(p => h('option', { value: p, text: p })));
@@ -4127,10 +4129,18 @@ async function viewGallerySettings(app, id) {
       field('Curated filter', h('label', {}, hideRaw, ' Hide RAW frames with no edited image until the viewer turns the filter off'), 'A section (or a gallery without sections) with no edited photos yet shows its RAW frames anyway.')),
     rawLinker(g));
 
+  // Save says what it is doing and never fails silently: a dropped connection or a script error shows in the bar, not nowhere.
   saveBtn.onclick = async () => {
-    if (folderSelect.value !== g.folder && !confirm(`Point this gallery at "${folderSelect.value}"? It will rescan, the cover resets, and hand-made RAW links are lost. Your files are not touched.`)) return;
+    saveBtn.disabled = true;
+    status.textContent = 'Saving...';
+    try { await save(); }
+    catch (e) { status.textContent = 'Could not save: ' + (e && e.message ? e.message : e) + '. Your changes are still here; try again.'; }
+    finally { if (dirty) saveBtn.disabled = false; }
+  };
+  const save = async () => {
+    if (folderPicked && folderSelect.value !== g.folder && !confirm(`Point this gallery at "${folderSelect.value}"? It will rescan, the cover resets, and hand-made RAW links are lost. Your files are not touched.`)) { status.textContent = 'Not saved: you kept the current folder. Put the folder back to save the rest.'; return; }
     const body = {
-      folder: folderSelect.value, title: title.value, slug: slug.value, description: desc.value, location: location_.value, season: season.value,
+      folder: folderPicked ? folderSelect.value : g.folder, title: title.value, slug: slug.value, description: desc.value, location: location_.value, season: season.value,
       eventDate: eventDate.value || '', eventEndDate: eventEnd.value || '', coverMode: Number(coverMode.value), sortMode: Number(sortMode.value), sortDesc: sortDesc.checked,
       visibility: Number(vis.value), expiresAt: expires.value ? new Date(expires.value).toISOString() : '',
       allowDownload: allowDl.checked, allowZip: allowZip.checked,
@@ -4148,7 +4158,7 @@ async function viewGallerySettings(app, id) {
       if (groupBoxes.length) await api(`/api/admin/galleries/${g.id}/groups`, { method: 'PUT', body: { ids: groupBoxes.filter(b => b.box.checked).map(b => b.id) } });
     }
     if (r.ok) { dirty = false; toast('Saved'); route(); }
-    else status.textContent = typeof r.data === 'string' ? r.data : 'Save failed';
+    else status.textContent = (typeof r.data === 'string' && r.data && r.data.length < 300 ? r.data : (r.data && r.data.title) || `Save failed (error ${r.status})`);
   };
 
   app.append(
