@@ -697,6 +697,121 @@ public class PlayerTaggingTests(VisionAppFactory app) : IClassFixture<VisionAppF
     }
 
     [Fact]
+    public async Task A_new_gallery_starts_with_the_team_and_jersey_chosen_in_the_form()
+    {
+        await Serial.WaitAsync();
+        try
+        {
+            var admin = await app.AdminAsync();
+            await SetProvidersAsync(admin, new { kind = "ollama", enabled = true, url = "http://ollama.local:11434", model = "qwen3-vl:8b" });
+            var team = await (await admin.PostAsJsonAsync("/api/admin/teams", new { name = "Pink Year FC", colors = "Home: white shirts with blue numbers\nPink: pink shirts with black numbers", roster = "10 Emma" })).ReadAsync();
+            var teamId = team.GetProperty("id").GetInt32();
+            app.Reader.Answers["ollama"] = () => "{\"numbers\": [{\"number\": \"10\", \"confidence\": 90}]}";
+            var r = await admin.PostAsJsonAsync("/api/admin/galleries", new { title = "Pink Game", folder = app.NewFolder(1), visibility = 0, team = new { id = teamId, kit = "Pink" } });
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            var gid = (await r.ReadAsync()).GetProperty("gallery").GetProperty("id").GetInt32();
+            var s = await WaitAsync(admin, gid);
+            Assert.Equal(teamId, s.GetProperty("teamId").GetInt32());
+            Assert.Equal("Pink", s.GetProperty("teamKit").GetString());
+            if (s.GetProperty("checked").GetInt32() == 0)
+            {
+                Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsJsonAsync($"/api/admin/galleries/{gid}/players/check", new { })).StatusCode);
+                await WaitAsync(admin, gid);
+            }
+            Assert.Contains("pink shirts with black numbers", app.Reader.LastPrompt);
+            Assert.DoesNotContain("white shirts", app.Reader.LastPrompt);
+
+            // a team that is gone is refused; no team means none
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/admin/galleries", new { title = "Ghost Team", folder = app.NewFolder(1), visibility = 0, team = new { id = 999999, kit = "" } })).StatusCode);
+            r = await admin.PostAsJsonAsync("/api/admin/galleries", new { title = "No Team Game", folder = app.NewFolder(1), visibility = 0, team = new { id = (int?)null, kit = "Pink" } });
+            var none = await (await admin.GetAsync($"/api/admin/galleries/{(await r.ReadAsync()).GetProperty("gallery").GetProperty("id").GetInt32()}/players")).ReadAsync();
+            Assert.Equal(JsonValueKind.Null, none.GetProperty("teamId").ValueKind);
+            Assert.Equal("", none.GetProperty("teamKit").GetString());
+        }
+        finally { Serial.Release(); }
+    }
+
+    [Fact]
+    public async Task Starting_over_wipes_the_player_tags_and_checks_every_photo_again()
+    {
+        await Serial.WaitAsync();
+        try
+        {
+            var admin = await app.AdminAsync();
+            await SetProvidersAsync(admin, new { kind = "ollama", enabled = true, url = "http://ollama.local:11434", model = "qwen3-vl:8b" });
+            var (gid, slug, teamId) = await GalleryWithTeamAsync(admin, "Start Over", 2);
+            var ids = await AppFactory.PhotoIdsAsync(admin, slug);
+            // the wrong jersey: the model reads the other team's #7 and an unknown #55
+            app.Reader.Answers["ollama"] = () => "{\"numbers\": [{\"number\": \"7\", \"confidence\": 90}, {\"number\": \"55\", \"confidence\": 90}]}";
+            await admin.PostAsJsonAsync($"/api/admin/galleries/{gid}/players/check", new { });
+            var s = await WaitAsync(admin, gid);
+            var seven = s.GetProperty("pending").EnumerateArray().First(x => x.GetProperty("photoId").GetInt32() == ids[0]).GetProperty("id").GetInt32();
+            var other = s.GetProperty("pending").EnumerateArray().First(x => x.GetProperty("photoId").GetInt32() == ids[1]).GetProperty("id").GetInt32();
+            await admin.PostAsJsonAsync("/api/admin/players/review", new { approve = new[] { seven }, reject = new[] { other } });
+            await admin.PostAsJsonAsync($"/api/admin/photos/{ids[1]}/players", new { add = new[] { "3" } });
+            // a tag that is not a player's stays
+            await app.WithDbAsync(async db =>
+            {
+                var goal = new Tag { Name = "Goal Start Over" };
+                db.Tags.Add(goal); await db.SaveChangesAsync();
+                db.PhotoTags.Add(new PhotoTag { PhotoId = ids[0], TagId = goal.Id }); await db.SaveChangesAsync();
+                return 0;
+            });
+
+            // the jersey is fixed, then the gallery starts over: now the model reads #10
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/admin/galleries/{gid}/team", new { teamId, kit = "pink shirts with black numbers" })).StatusCode);
+            app.Reader.Answers["ollama"] = () => "{\"numbers\": [{\"number\": \"10\", \"confidence\": 90}]}";
+            var r = await admin.PostAsync($"/api/admin/galleries/{gid}/players/reset", null);
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            var removed = await r.ReadAsync();
+            Assert.Equal(2, removed.GetProperty("tags").GetInt32());   // the approved #7 and the hand-tagged #3
+            Assert.True(removed.GetProperty("started").GetBoolean());
+            s = await WaitAsync(admin, gid);
+            Assert.Equal(2, s.GetProperty("checked").GetInt32());
+            Assert.Equal(0, s.GetProperty("approved").GetInt32());
+            Assert.Empty(s.GetProperty("unknown").EnumerateArray());   // #55 was read with the old jersey
+            var pending = s.GetProperty("pending").EnumerateArray().ToList();
+            Assert.Equal(2, pending.Count);
+            Assert.All(pending, p => Assert.Equal("10", p.GetProperty("number").GetString()));   // the rejected #7 is not remembered either
+            Assert.Contains("pink shirts with black numbers", app.Reader.LastPrompt);
+            var photos = (await (await admin.GetAsync($"/api/g/{slug}")).ReadAsync()).GetProperty("photos").EnumerateArray().ToList();
+            Assert.Equal(new[] { "Goal Start Over" }, photos.SelectMany(p => p.GetProperty("tags").EnumerateArray().Select(t => t.GetString())).ToArray());
+        }
+        finally { Serial.Release(); }
+    }
+
+    [Fact]
+    public async Task Starting_over_waits_for_a_running_check_and_without_a_provider_only_wipes()
+    {
+        await Serial.WaitAsync();
+        try
+        {
+            var admin = await app.AdminAsync();
+            await SetProvidersAsync(admin, new { kind = "ollama", enabled = true, url = "http://ollama.local:11434", model = "qwen3-vl:8b" });
+            var (gid, slug, _) = await GalleryWithTeamAsync(admin, "Start Over Busy", 1);
+            app.Reader.Hang = true;
+            try
+            {
+                await admin.PostAsJsonAsync($"/api/admin/galleries/{gid}/players/check", new { });
+                Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync($"/api/admin/galleries/{gid}/players/reset", null)).StatusCode);
+                await admin.PostAsync($"/api/admin/galleries/{gid}/players/stop", null);
+            }
+            finally { app.Reader.Hang = false; }
+            await WaitAsync(admin, gid);
+
+            var photo = (await AppFactory.PhotoIdsAsync(admin, slug))[0];
+            await admin.PostAsJsonAsync($"/api/admin/photos/{photo}/players", new { add = new[] { "10" } });
+            await SetProvidersAsync(admin);
+            var removed = await (await admin.PostAsync($"/api/admin/galleries/{gid}/players/reset", null)).ReadAsync();
+            Assert.Equal(1, removed.GetProperty("tags").GetInt32());
+            Assert.False(removed.GetProperty("started").GetBoolean());
+            Assert.Contains("No AI provider", removed.GetProperty("notStarted").GetString());
+            Assert.Equal(0, (await WaitAsync(admin, gid)).GetProperty("checked").GetInt32());
+        }
+        finally { Serial.Release(); }
+    }
+
+    [Fact]
     public async Task The_admin_tags_several_players_at_once_from_the_photo()
     {
         var admin = await app.AdminAsync();

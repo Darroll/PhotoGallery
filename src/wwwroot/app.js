@@ -635,7 +635,7 @@ let G = null;            // current gallery payload
 let sel = new Set();     // photo ids chosen for a download
 let favs = new Set();    // this visitor's favorite photo ids
 const viewKind = () => (innerWidth <= 700 ? 'mid' : 'view');   // phones get the lighter 1280px image
-const photoUrl = (p, kind) => `/img/${p.id}/${kind}`;
+const photoUrl = (p, kind) => `/img/${p.id}/${kind}` + (p.rawOnly ? '?raw=1' : '');   // a RAW frame's picture has its own address, so browsers fetch the edited one once it turns up
 
 async function toggleFav(p) {
   if (G.allowLikes === false) return;
@@ -726,7 +726,13 @@ async function viewGallery(app, slug) {
   }
 
   const approved = G.photos.filter(p => p.approved || G.admin);
-  const rawOnlyCount = approved.filter(p => p.rawOnly).length;
+  // The Curated filter hides an unedited RAW frame only where an edited photo can show instead: a section (or a gallery without
+  // sections) with no edited photos yet shows its RAW frames, so parents always have something to look at.
+  const scopeOf = (p) => (p.section || '').toLowerCase();
+  const editedIn = new Set(approved.filter(p => p.approved && !p.rawOnly).map(scopeOf));
+  const hideable = (p) => p.rawOnly && editedIn.has(scopeOf(p));
+  G.hidesRaw = hideable;
+  const rawOnlyCount = approved.filter(hideable).length;
   let selectMode = false, favOnly = false, likedFirst = false;
 
   // Player filter: a chip per player tagged in this gallery; picking one shows only that player's photos. The pick is
@@ -763,7 +769,7 @@ async function viewGallery(app, slug) {
   const playerBar = players.length ? h('div', { class: 'player-bar', role: 'group', 'aria-label': 'Show photos of one player' }) : null;
   const renderPlayers = () => {
     if (!playerBar) return;
-    const n = player ? approved.filter(p => p.approved && hasTag(p, player.tag) && !(curated.checked && p.rawOnly)).length : 0;
+    const n = player ? approved.filter(p => p.approved && hasTag(p, player.tag) && !(curated.checked && hideable(p))).length : 0;
     playerBar.replaceChildren(
       h('span', { class: 'player-lead muted', text: 'Players' }),
       h('button', { class: 'player-chip' + (player ? '' : ' on'), 'aria-pressed': player ? 'false' : 'true', text: 'Everyone', onclick: () => pickPlayer(null) }),
@@ -805,7 +811,7 @@ async function viewGallery(app, slug) {
   const likedBtn = h('button', { class: 'hidden', text: '♥ Most liked', title: 'Show the most liked photos first', onclick: () => { likedFirst = !likedFirst; fill(); } });
   const strip = h('section', { class: 'topliked hidden', 'aria-label': 'Most liked photos' });
   const renderLikes = () => {
-    const liked = likesVisible ? approved.filter(p => !p.rawOnly && p.likes > 0) : [];
+    const liked = likesVisible ? approved.filter(p => !hideable(p) && p.likes > 0) : [];
     likedBtn.classList.toggle('hidden', liked.length === 0 || favOnly);
     likedBtn.classList.toggle('on', likedFirst);
     const top = byLikes(liked).slice(0, 6);
@@ -865,7 +871,7 @@ async function viewGallery(app, slug) {
   const tabCounts = (key) => {
     if (favOnly) { const n = inTab(key).filter(p => favs.has(p.id)).length; return { n, total: n }; }
     const all = inTab(key);
-    return { n: curated.checked ? all.filter(p => !p.rawOnly).length : all.length, total: all.length };
+    return { n: curated.checked ? all.filter(p => !hideable(p)).length : all.length, total: all.length };
   };
   const tabCount = (key) => { const c = tabCounts(key); return curated.checked && !favOnly && c.n !== c.total ? `${c.n}/${c.total}` : String(c.n); };
   const tabCountTitle = (key) => { const c = tabCounts(key); return curated.checked && !favOnly && c.n !== c.total ? `${plural(c.n, 'curated photo')} of ${c.total} (the rest are unedited RAW frames)` : plural(c.n, favOnly ? 'favorite' : 'photo'); };
@@ -873,7 +879,7 @@ async function viewGallery(app, slug) {
   function fill() {
     const showRaw = !curated.checked;
     G.curatedOnly = curated.checked && rawOnlyCount > 0;   // downloads of a section, a player or the whole gallery leave out the unedited RAW frames too
-    let photos = showRaw ? approved : approved.filter(p => !p.rawOnly);
+    let photos = showRaw ? approved : approved.filter(p => !hideable(p));
     if (favOnly) photos = approved.filter(p => favs.has(p.id));
     photos = ofPlayer(photos);
     if (likedFirst && !favOnly) photos = byLikes(photos);
@@ -926,7 +932,7 @@ async function viewGallery(app, slug) {
       if (!openSec) grid.replaceChildren(h('p', { class: 'muted', text: none }));
       else {
         const s = openSec;
-        const hiddenRaw = curated.checked ? approved.filter(p => p.rawOnly && secKey(p) === activeSec).length : 0;   // unedited RAW frames the Curated filter is hiding here
+        const hiddenRaw = curated.checked ? approved.filter(p => hideable(p) && secKey(p) === activeSec).length : 0;   // unedited RAW frames the Curated filter is hiding here
         const vids = (s.links || []).filter(l => l.videoId), others = (s.links || []).filter(l => !l.videoId);
         const tilesEl = photos.length ? h('div', { class: 'grid' }, photos.map(makeTile))
           : h('div', { class: 'panel' },
@@ -1183,7 +1189,7 @@ function openDownloadSheet(opts = {}) {
   const scopes = [];
   if (photo) scopes.push(['photo', `This photo – ${photo.name}`]);
   if (opts.section && G.allowZip) scopes.push(['section', `${opts.section.title}${zipWord}`]);
-  const pl = G.player, plCount = pl ? G.photos.filter(p => p.approved && hasTag(p, pl.tag) && !(G.curatedOnly && p.rawOnly)).length : 0;
+  const pl = G.player, plCount = pl ? G.photos.filter(p => p.approved && hasTag(p, pl.tag) && !(G.curatedOnly && (G.hidesRaw ? G.hidesRaw(p) : p.rawOnly))).length : 0;
   if (pl && plCount && G.allowZip) scopes.push(['player', `All photos of ${pl.label} (${plCount})`]);
   if (G.allowZip && sel.size) scopes.push(['selected', `Selected photos (${sel.size})`]);
   if (G.allowZip && favs.size) scopes.push(['favorites', `My favorites (${favs.size})`]);
@@ -1253,7 +1259,7 @@ function openDownloadSheet(opts = {}) {
     if (scope === 'photo') return { ids: [photo.id] };
     if (scope === 'section') return { section: opts.section.folder, curated: !!G.curatedOnly };
     if (scope === 'player') return { player: pl.tag, curated: !!G.curatedOnly };
-    const ids = scope === 'selected' ? [...sel] : scope === 'favorites' ? [...favs] : G.photos.filter(p => p.approved && !p.rawOnly).map(p => p.id);
+    const ids = scope === 'selected' ? [...sel] : scope === 'favorites' ? [...favs] : G.photos.filter(p => p.approved && !(G.curatedOnly && (G.hidesRaw ? G.hidesRaw(p) : p.rawOnly))).map(p => p.id);
     return { ids };
   };
   const phoneOK = phoneSaveSupported();
@@ -2322,7 +2328,7 @@ async function viewAdmin(app) {
   const main = await adminPage(app, 'galleries', 'Galleries');
   if (!main) return;
   const [gals, folders, homeOrder, presets, teamRes] = await Promise.all([api('/api/admin/galleries'), api('/api/admin/folders'), api('/api/admin/settings/home'), api('/api/admin/presets'), api('/api/admin/teams')]);
-  main.append(newGalleryPanel((folders.data || []).filter(f => !f.galleryId).map(f => f.path), presets.ok ? presets.data : null));
+  main.append(newGalleryPanel((folders.data || []).filter(f => !f.galleryId).map(f => f.path), presets.ok ? presets.data : null, teamRes.ok ? teamRes.data : []));
   const list = gals.data || [];
   const heading = h('h2', { text: `Galleries (${list.length})` });
   main.append(heading);
@@ -2435,7 +2441,7 @@ function checkRow(label, checked) {
   return { box, el: h('label', {}, box, ' ' + label) };
 }
 
-function newGalleryPanel(folders, presets) {
+function newGalleryPanel(folders, presets, teams = []) {
   if (!folders.length) return h('div', { class: 'panel' }, h('h3', { text: 'New gallery from a library folder' }), h('p', { class: 'muted', text: 'Every folder in the photo library already has a gallery. Add a new folder to the library, then reload this page.' }));
   const title = h('input', { type: 'text', placeholder: 'Gallery title' });
   const folder = h('select', {}, folders.map(f => h('option', { value: f, text: f })));
@@ -2454,15 +2460,34 @@ function newGalleryPanel(folders, presets) {
     items.map(p => h('option', { value: p.id, text: 'Preset: ' + p.name, selected: p.isDefault })),
     h('option', { value: '', text: 'No preset (standard settings)', selected: !presets.defaultId })) : null;
   const summary = h('div', { class: 'muted' });
+  // the team in the photos and the jersey it wore, so automatic player tagging reads the right colours from the first check
+  const teamSel = teams.length ? h('select', { 'aria-label': 'Team in this gallery' },
+    h('option', { value: '', text: 'No team (players not tagged)' }), teams.map(t => h('option', { value: t.id, text: t.fullName || t.name }))) : null;
+  const kitSel = h('select', { 'aria-label': 'Jersey the team wore', hidden: true });
+  const kitLabel = k => k.name === k.description ? k.name : `${k.name}: ${k.description}`;
+  const fillKits = (want) => {
+    const t = teamSel && teams.find(x => String(x.id) === teamSel.value);
+    const kits = t ? t.kits || [] : [];
+    const cur = (want || '').trim();
+    const named = kits.find(k => k.name.toLowerCase() === cur.toLowerCase());
+    kitSel.replaceChildren(
+      h('option', { value: '', text: kits.length > 1 ? 'Jersey: any of the team\'s (not sure)' : kits.length ? 'Jersey: ' + kitLabel(kits[0]) : 'Jersey: not set (add jerseys on the Teams page)', selected: !cur }),
+      ...(kits.length > 1 ? kits.map(k => h('option', { value: k.name, text: 'Jersey: ' + kitLabel(k), selected: named === k })) : []),
+      cur && !named ? h('option', { value: cur, text: 'Jersey: ' + cur.split(/[:\n]/)[0].trim(), selected: true }) : null);
+    kitSel.hidden = !t;
+  };
+  if (teamSel) teamSel.addEventListener('change', () => fillKits(''));
   const syncPreset = () => {
     const p = preset && items.find(x => x.id === preset.value);
     if (p) vis.value = String(p.visibility);
+    if (teamSel) { teamSel.value = p && p.teamId != null && teams.some(t => t.id === p.teamId) ? String(p.teamId) : ''; fillKits(p && teamSel.value ? p.teamKit : ''); }
     summary.textContent = p ? presetSummary(p) : '';
   };
   if (preset) { preset.addEventListener('change', syncPreset); syncPreset(); }
-  const body = () => ({ title: title.value, folder: folder.value, visibility: Number(vis.value), presetId: preset ? preset.value : '' });
+  const body = () => ({ title: title.value, folder: folder.value, visibility: Number(vis.value), presetId: preset ? preset.value : '',
+    team: teamSel ? { id: teamSel.value ? Number(teamSel.value) : null, kit: teamSel.value ? kitSel.value : '' } : null });
   return h('div', { class: 'panel' }, h('h3', { text: 'New gallery from a library folder' }),
-    h('div', { class: 'row' }, title, folder, preset, vis,
+    h('div', { class: 'row' }, title, folder, preset, teamSel, kitSel, vis,
       h('button', { class: 'primary', text: 'Create & scan', onclick: async () => {
         out.textContent = 'Scanning...';
         const r = await api('/api/admin/galleries', { method: 'POST', body: body() });
@@ -3895,10 +3920,15 @@ async function viewGallerySettings(app, id) {
   } });
   const scanMsg = h('span', { class: 'muted' });
   const folderSelect = track(h('select', {}, h('option', { value: g.folder, text: g.folder, selected: true })));
+  let folderPicked = false;   // only a folder you picked yourself asks before saving (and moves the gallery)
+  folderSelect.addEventListener('change', () => { folderPicked = true; });
   api('/api/admin/folders').then(fr => {
     const free = (fr.data || []).filter(f => !f.galleryId && f.path !== g.folder).map(f => f.path);
     folderSelect.append(...free.map(p => h('option', { value: p, text: p })));
   });
+  // The rows we made, and nothing else: a browser extension can slip its own element in beside a YouTube link (a download
+  // button, say), and reading that as a link row broke Save.
+  const rowsOf = (el) => [...el.children].filter(r => typeof r.get === 'function');
   const linkRows = h('div', { class: 'link-rows' });
   const addLinkRow = (l = { label: '', url: '' }) => {
     const label = track(h('input', { type: 'text', placeholder: 'Title (optional for YouTube)', value: l.label || '', maxlength: 60 }));
@@ -3909,7 +3939,7 @@ async function viewGallerySettings(app, id) {
     thumb.onerror = () => { thumb.hidden = true; };
     const showThumb = (bust) => {
       const m = url.value.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/);
-      if (!m) { thumb.hidden = true; return; }
+      if (!m || url.value.trim() !== (l.url || '').trim()) { thumb.hidden = true; return; }   // a link not saved yet has no preview to ask for
       thumb.src = `/vthumb/${m[1]}` + (bust ? `?t=${Date.now()}` : '');
     };
     url.addEventListener('change', () => showThumb(false));
@@ -3945,7 +3975,7 @@ async function viewGallerySettings(app, id) {
   };
   (g.footageLinks || []).forEach(addLinkRow);
   const videoMsg = h('span', { class: 'muted' });
-  const showHealth = (items) => [...linkRows.children].forEach(row => row.setHealth(items));
+  const showHealth = (items) => rowsOf(linkRows).forEach(row => row.setHealth(items));
   api(`/api/admin/galleries/${g.id}/links/health`).then(r => { if (r.ok) showHealth(r.data.items); });
   const footage = h('div', {}, linkRows, h('div', { class: 'row' },
     h('button', { text: '+ Add link', onclick: () => { addLinkRow(); touch(); } }),
@@ -3961,10 +3991,10 @@ async function viewGallerySettings(app, id) {
     h('button', { text: 'Refresh thumbnails and previews', title: 'Fetch the current YouTube thumbnails, and the title and picture of External links, again for everything saved in this gallery', onclick: async () => {
       videoMsg.textContent = 'Refreshing...';
       const r = await api(`/api/admin/galleries/${g.id}/video-thumbnails/refresh`, { method: 'POST' });
-      if (r.ok) [...linkRows.children].forEach(row => row.showThumb(true));
+      if (r.ok) rowsOf(linkRows).forEach(row => row.showThumb(true));
       videoMsg.textContent = !r.ok ? 'Could not refresh' : r.data.videos + r.data.links === 0 ? 'No videos or External links saved in this gallery' : `Refreshed ${r.data.refreshed} of ${r.data.videos} video thumbnails and ${r.data.linksRefreshed} of ${r.data.links} link previews. Reload the gallery page to see them there.`;
     } }), videoMsg));
-  const collectLinks = () => [...linkRows.children].map(r => r.get()).filter(l => l.url);
+  const collectLinks = () => rowsOf(linkRows).map(r => r.get()).filter(l => l.url);
 
   // Sections: sub folders of the library folder, each under its own heading with its own videos (e.g. one game of a tournament)
   const sectionRows = h('div', { class: 'section-rows' });
@@ -3988,7 +4018,7 @@ async function viewGallerySettings(app, id) {
         h('button', { title: 'Move down', 'aria-label': 'Move section down', text: '↓', onclick: () => move(1) }),
         h('button', { class: 'danger', text: 'Remove', title: 'Stop showing this folder as its own section', onclick: () => { row.remove(); touch(); } })),
       title, links, h('button', { text: '+ Add video or link', onclick: () => { addSLink(); touch(); } }));
-    row.get = () => ({ folder: s.folder, title: title.value.trim(), links: [...links.children].map(r => r.get()).filter(l => l.url) });
+    row.get = () => ({ folder: s.folder, title: title.value.trim(), links: rowsOf(links).map(r => r.get()).filter(l => l.url) });
     sectionRows.append(row);
   };
   (g.sections || []).forEach(s => addSectionRow(s));
@@ -3997,13 +4027,13 @@ async function viewGallerySettings(app, id) {
       sectionMsg.textContent = 'Looking...';
       const r = await api(`/api/admin/galleries/${g.id}/subfolders`);
       if (!r.ok) { sectionMsg.textContent = 'Could not look'; return; }
-      const have = new Set([...sectionRows.children].map(x => x.get().folder.toLowerCase()));
+      const have = new Set(rowsOf(sectionRows).map(x => x.get().folder.toLowerCase()));
       const fresh = r.data.folders.filter(f => !have.has(f.folder.toLowerCase()));
       fresh.forEach(f => addSectionRow({ folder: f.folder, title: f.folder.replace(/_/g, ' ') }, f.count));
       if (fresh.length) touch();
       sectionMsg.textContent = !r.data.folders.length ? 'No subfolders with photos in this gallery folder' : fresh.length ? `Added ${plural(fresh.length, 'section')}. Save to apply.` : 'Every subfolder is already a section';
     } }), sectionMsg));
-  const collectSections = () => [...sectionRows.children].map(r => r.get());
+  const collectSections = () => rowsOf(sectionRows).map(r => r.get());
   const tagsInput = tagEditor(g.tags || [], touch);
   const general = section('General', 'Name, date, order, cover', true,
     h('div', { class: 'form1' },
@@ -4020,7 +4050,7 @@ async function viewGallerySettings(app, id) {
       field('Rescan', h('div', { class: 'row' }, h('button', { text: 'Rescan folder now', onclick: async () => {
         scanMsg.textContent = 'Scanning...';
         const r = await api(`/api/admin/galleries/${g.id}/scan`, { method: 'POST' });
-        scanMsg.textContent = r.ok ? `Added ${r.data.added}, removed ${r.data.removed}; ${r.data.paired} paired with RAW, ${r.data.rawOnly} RAW-only` + (r.data.retimed ? `; read the shooting time of ${r.data.retimed} photos from their RAW files` : '') + (r.data.seconds >= 1 ? ` (took ${r.data.seconds} s)` : '') : (typeof r.data === 'string' ? r.data : 'Failed');
+        scanMsg.textContent = r.ok ? `Added ${r.data.added}, removed ${r.data.removed}; ${r.data.paired} paired with RAW, ${r.data.rawOnly} RAW-only` + (r.data.swapped ? `; ${r.data.swapped} RAW-only photos now show their edited copy` : "") + (r.data.retimed ? `; read the shooting time of ${r.data.retimed} photos from their RAW files` : '') + (r.data.seconds >= 1 ? ` (took ${r.data.seconds} s)` : '') : (typeof r.data === 'string' ? r.data : 'Failed');
       } }), scanMsg), 'Folders are also rescanned automatically.'),
       field('Thumbnails', thumbControl(g), 'Built automatically in the background after each scan. Rebuild after fixing or replacing photos.'),
       field('Delete', h('button', { class: 'danger', text: 'Delete gallery...', onclick: async () => {
@@ -4099,13 +4129,21 @@ async function viewGallerySettings(app, id) {
     h('div', { class: 'form1' },
       field('Match RAW to image by', rawMode, 'Used on rescan. Rescan the folder after changing this.'),
       field('RAW downloads', h('label', {}, allowRaw, ' Let viewers download the RAW file'), 'Blocked while downloads are watermarked.'),
-      field('Curated filter', h('label', {}, hideRaw, ' Hide RAW frames with no edited image until the viewer turns the filter off'))),
+      field('Curated filter', h('label', {}, hideRaw, ' Hide RAW frames with no edited image until the viewer turns the filter off'), 'A section (or a gallery without sections) with no edited photos yet shows its RAW frames anyway.')),
     rawLinker(g));
 
+  // Save says what it is doing and never fails silently: a dropped connection or a script error shows in the bar, not nowhere.
   saveBtn.onclick = async () => {
-    if (folderSelect.value !== g.folder && !confirm(`Point this gallery at "${folderSelect.value}"? It will rescan, the cover resets, and hand-made RAW links are lost. Your files are not touched.`)) return;
+    saveBtn.disabled = true;
+    status.textContent = 'Saving...';
+    try { await save(); }
+    catch (e) { status.textContent = 'Could not save: ' + (e && e.message ? e.message : e) + '. Your changes are still here; try again.'; }
+    finally { if (dirty) saveBtn.disabled = false; }
+  };
+  const save = async () => {
+    if (folderPicked && folderSelect.value !== g.folder && !confirm(`Point this gallery at "${folderSelect.value}"? It will rescan, the cover resets, and hand-made RAW links are lost. Your files are not touched.`)) { status.textContent = 'Not saved: you kept the current folder. Put the folder back to save the rest.'; return; }
     const body = {
-      folder: folderSelect.value, title: title.value, slug: slug.value, description: desc.value, location: location_.value, season: season.value,
+      folder: folderPicked ? folderSelect.value : g.folder, title: title.value, slug: slug.value, description: desc.value, location: location_.value, season: season.value,
       eventDate: eventDate.value || '', eventEndDate: eventEnd.value || '', coverMode: Number(coverMode.value), sortMode: Number(sortMode.value), sortDesc: sortDesc.checked,
       visibility: Number(vis.value), expiresAt: expires.value ? new Date(expires.value).toISOString() : '',
       allowDownload: allowDl.checked, allowZip: allowZip.checked,
@@ -4123,7 +4161,7 @@ async function viewGallerySettings(app, id) {
       if (groupBoxes.length) await api(`/api/admin/galleries/${g.id}/groups`, { method: 'PUT', body: { ids: groupBoxes.filter(b => b.box.checked).map(b => b.id) } });
     }
     if (r.ok) { dirty = false; toast('Saved'); route(); }
-    else status.textContent = typeof r.data === 'string' ? r.data : 'Save failed';
+    else status.textContent = (typeof r.data === 'string' && r.data && r.data.length < 300 ? r.data : (r.data && r.data.title) || `Save failed (error ${r.status})`);
   };
 
   app.append(
@@ -4578,6 +4616,18 @@ function playersManager(g) {
         h('button', { text: 'Try on 10 photos', disabled: !ready || running || left === 0, title: 'Check the first 10 photos not checked yet, to see how well it reads your jerseys', onclick: () => start({ limit: 10 }) }),
         h('button', { class: 'primary', text: left > 0 ? `Check ${left} photo${left === 1 ? '' : 's'}` : 'All photos checked', disabled: !ready || running || left === 0, onclick: () => start({}) }),
         d.checked > 0 ? h('button', { text: 'Check all again', disabled: !ready || running, title: 'Look at every photo again, for example after adding players. Rejected suggestions do not come back.', onclick: () => { if (confirm(`Check all ${d.photos} photos again?` + (d.providers.some(p => !/Ollama/.test(p)) ? ' Cloud providers bill each photo.' : ''))) start({ recheck: true }); } }) : null,
+        h('button', { class: 'danger', text: 'Start over…', disabled: running,
+          title: 'Remove every player tag and suggestion in this gallery and check every photo again, for example after fixing the jersey',
+          onclick: async () => {
+            const kit = (d.teamKit || '').trim();
+            if (!confirm(`Start this gallery's player tagging over?\n\nEvery player tag on its ${d.photos} photos is removed, including ones you tagged by hand or approved, along with every suggestion waiting (yours, the model's and parents') and the numbers not on the roster. Other tags stay.`
+              + (ready ? `\n\nThen every photo is checked again${d.teamId ? ' with the jersey set above (' + (kit ? kit.split(/[:\n]/)[0].trim() : 'any of the team\'s') + ')' : ''}.` + (d.providers.some(p => !/Ollama/.test(p)) ? ' Cloud providers bill each photo.' : '') : '\n\nThe photos then wait for Check.')
+              + '\n\nThis cannot be undone.')) return;
+            const res = await api(`/api/admin/galleries/${g.id}/players/reset`, { method: 'POST' });
+            if (!res.ok) { msg.textContent = aiErr(res); return; }
+            toast(`Removed ${res.data.tags} tag${res.data.tags === 1 ? '' : 's'} and ${res.data.suggestions} suggestion${res.data.suggestions === 1 ? '' : 's'}.` + (res.data.started ? ' Checking every photo again.' : ' ' + (res.data.notStarted || '')));
+            load();
+          } }),
         msg),
       progress,
       unknownRows.length ? h('div', {},

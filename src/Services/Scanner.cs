@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace PhotoGallery;
 
-public record ScanResult(int Added, int Removed, int Total, int SkippedRaw, int Paired, int RawOnly, int Moved = 0, int Retimed = 0, double Seconds = 0);
+public record ScanResult(int Added, int Removed, int Total, int SkippedRaw, int Paired, int RawOnly, int Moved = 0, int Retimed = 0, double Seconds = 0, int Swapped = 0);
 
 public class Scanner(AppConfig cfg, ImageService images, ThumbnailService thumbs, ILogger<Scanner> log, PlayerTagJobs players, SettingsService settings)
 {
@@ -134,7 +134,7 @@ public class Scanner(AppConfig cfg, ImageService images, ThumbnailService thumbs
         if (moved > 0) await db.SaveChangesAsync();
 
         var seen = new HashSet<string>();
-        int added = 0, skippedRaw = 0;
+        int added = 0, skippedRaw = 0, swapped = 0;
         foreach (var (primary, rawRel) in plan)
         {
             var rel = cfg.Rel(primary.Full);
@@ -146,7 +146,20 @@ public class Scanner(AppConfig cfg, ImageService images, ThumbnailService thumbs
                 if (string.IsNullOrEmpty(ex.Name)) ex.Name = Path.GetFileName(primary.Full);
                 continue;
             }
-            if (isRawOnly && cfg.ExifTool == null) { skippedRaw++; continue; }
+            // The edited export of a RAW-only frame turned up (or the export went away and only its RAW is left): the same photo
+            // now shows the other file, so it keeps its likes, tags, description and place in the gallery.
+            var twin = !isRawOnly
+                ? (rawRel != null && byRel.TryGetValue(rawRel, out var r0) && r0.RawOnly ? r0 : null)
+                : !images.CanShowRaw(primary.Full) ? null
+                : existing.FirstOrDefault(p => !p.RawOnly && p.RawRelPath != null && string.Equals(p.RawRelPath, rel, StringComparison.OrdinalIgnoreCase)
+                    && !planned.Contains(p.RelPath) && !seen.Contains(p.RelPath));
+            if (twin != null && await SwapFileAsync(db, twin, primary.Full, rel, rawRel))
+            {
+                byRel[rel] = twin;
+                swapped++;
+                continue;
+            }
+            if (isRawOnly && !images.CanShowRaw(primary.Full)) { skippedRaw++; continue; }
 
             var info = new FileInfo(primary.Full);
             var photo = new Photo
@@ -229,11 +242,51 @@ public class Scanner(AppConfig cfg, ImageService images, ThumbnailService thumbs
                 .OrderBy(p => p.TakenAt).Select(p => (int?)p.Id).FirstOrDefaultAsync();
             await db.SaveChangesAsync();
         }
-        if (added > 0) thumbs.Enqueue(g.Id);
+        if (added > 0 || swapped > 0) thumbs.Enqueue(g.Id);
         var total = await db.Photos.CountAsync(p => p.GalleryId == g.Id);
         var paired = await db.Photos.CountAsync(p => p.GalleryId == g.Id && p.RawRelPath != null && p.RawRelPath != p.RelPath);
         var rawOnly = await db.Photos.CountAsync(p => p.GalleryId == g.Id && p.RawRelPath != null && p.RawRelPath == p.RelPath);
-        return new ScanResult(added, gone.Count, total, skippedRaw, paired, rawOnly, moved, retimed);
+        return new ScanResult(added, gone.Count, total, skippedRaw, paired, rawOnly, moved, retimed, Swapped: swapped);
+    }
+
+    /// <summary>
+    /// Points a photo at another file of the same frame: a RAW-only photo at its new edited export, or a photo whose export was
+    /// removed back at its RAW. Its size and picture come from the new file; the cached thumbnails and RAW preview are dropped.
+    /// </summary>
+    async Task<bool> SwapFileAsync(AppDb db, Photo p, string full, string rel, string? rawRel)
+    {
+        var old = (p.RelPath, p.Name, p.RawRelPath, p.RawLocked, p.Width, p.Height, p.SizeBytes, p.Fingerprint, p.TakenAt);
+        try
+        {
+            p.RelPath = rel;
+            p.Name = Path.GetFileName(full);
+            p.RawRelPath = rawRel;
+            p.RawLocked = false;
+            p.SizeBytes = new FileInfo(full).Length;
+            p.Fingerprint = TryFingerprint(full);
+            DropCache(p.Id);
+            var src = p.RawOnly ? await images.GetSourceAsync(p) : full;
+            if (src == null) throw new IOException("no preview in the RAW file");
+            var (w, h, taken) = images.ReadMeta(src);
+            p.Width = w; p.Height = h;
+            if (!p.TakenFromRaw && taken != null) p.TakenAt = taken.Value;   // the RAW's shooting time, once read, stays
+            await db.SaveChangesAsync();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Could not switch photo {Id} to {File}", p.Id, full);
+            (p.RelPath, p.Name, p.RawRelPath, p.RawLocked, p.Width, p.Height, p.SizeBytes, p.Fingerprint, p.TakenAt) = old;
+            return false;
+        }
+    }
+
+    void DropCache(int id)
+    {
+        var d = Path.Combine(cfg.CacheDir, "variants", id.ToString());
+        if (Directory.Exists(d)) try { Directory.Delete(d, true); } catch { }
+        var prev = Path.Combine(cfg.CacheDir, "rawprev", $"{id}.jpg");
+        if (File.Exists(prev)) try { File.Delete(prev); } catch { }
     }
 
     static string TryFingerprint(string path)
