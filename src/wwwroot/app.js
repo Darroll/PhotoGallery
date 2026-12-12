@@ -3926,6 +3926,9 @@ async function viewGallerySettings(app, id) {
     const free = (fr.data || []).filter(f => !f.galleryId && f.path !== g.folder).map(f => f.path);
     folderSelect.append(...free.map(p => h('option', { value: p, text: p })));
   });
+  // The rows we made, and nothing else: a browser extension can slip its own element in beside a YouTube link (a download
+  // button, say), and reading that as a link row broke Save.
+  const rowsOf = (el) => [...el.children].filter(r => typeof r.get === 'function');
   const linkRows = h('div', { class: 'link-rows' });
   const addLinkRow = (l = { label: '', url: '' }) => {
     const label = track(h('input', { type: 'text', placeholder: 'Title (optional for YouTube)', value: l.label || '', maxlength: 60 }));
@@ -3972,7 +3975,7 @@ async function viewGallerySettings(app, id) {
   };
   (g.footageLinks || []).forEach(addLinkRow);
   const videoMsg = h('span', { class: 'muted' });
-  const showHealth = (items) => [...linkRows.children].forEach(row => row.setHealth(items));
+  const showHealth = (items) => rowsOf(linkRows).forEach(row => row.setHealth(items));
   api(`/api/admin/galleries/${g.id}/links/health`).then(r => { if (r.ok) showHealth(r.data.items); });
   const footage = h('div', {}, linkRows, h('div', { class: 'row' },
     h('button', { text: '+ Add link', onclick: () => { addLinkRow(); touch(); } }),
@@ -3988,10 +3991,10 @@ async function viewGallerySettings(app, id) {
     h('button', { text: 'Refresh thumbnails and previews', title: 'Fetch the current YouTube thumbnails, and the title and picture of External links, again for everything saved in this gallery', onclick: async () => {
       videoMsg.textContent = 'Refreshing...';
       const r = await api(`/api/admin/galleries/${g.id}/video-thumbnails/refresh`, { method: 'POST' });
-      if (r.ok) [...linkRows.children].forEach(row => row.showThumb(true));
+      if (r.ok) rowsOf(linkRows).forEach(row => row.showThumb(true));
       videoMsg.textContent = !r.ok ? 'Could not refresh' : r.data.videos + r.data.links === 0 ? 'No videos or External links saved in this gallery' : `Refreshed ${r.data.refreshed} of ${r.data.videos} video thumbnails and ${r.data.linksRefreshed} of ${r.data.links} link previews. Reload the gallery page to see them there.`;
     } }), videoMsg));
-  const collectLinks = () => [...linkRows.children].map(r => r.get()).filter(l => l.url);
+  const collectLinks = () => rowsOf(linkRows).map(r => r.get()).filter(l => l.url);
 
   // Sections: sub folders of the library folder, each under its own heading with its own videos (e.g. one game of a tournament)
   const sectionRows = h('div', { class: 'section-rows' });
@@ -4015,7 +4018,7 @@ async function viewGallerySettings(app, id) {
         h('button', { title: 'Move down', 'aria-label': 'Move section down', text: '↓', onclick: () => move(1) }),
         h('button', { class: 'danger', text: 'Remove', title: 'Stop showing this folder as its own section', onclick: () => { row.remove(); touch(); } })),
       title, links, h('button', { text: '+ Add video or link', onclick: () => { addSLink(); touch(); } }));
-    row.get = () => ({ folder: s.folder, title: title.value.trim(), links: [...links.children].map(r => r.get()).filter(l => l.url) });
+    row.get = () => ({ folder: s.folder, title: title.value.trim(), links: rowsOf(links).map(r => r.get()).filter(l => l.url) });
     sectionRows.append(row);
   };
   (g.sections || []).forEach(s => addSectionRow(s));
@@ -4024,13 +4027,13 @@ async function viewGallerySettings(app, id) {
       sectionMsg.textContent = 'Looking...';
       const r = await api(`/api/admin/galleries/${g.id}/subfolders`);
       if (!r.ok) { sectionMsg.textContent = 'Could not look'; return; }
-      const have = new Set([...sectionRows.children].map(x => x.get().folder.toLowerCase()));
+      const have = new Set(rowsOf(sectionRows).map(x => x.get().folder.toLowerCase()));
       const fresh = r.data.folders.filter(f => !have.has(f.folder.toLowerCase()));
       fresh.forEach(f => addSectionRow({ folder: f.folder, title: f.folder.replace(/_/g, ' ') }, f.count));
       if (fresh.length) touch();
       sectionMsg.textContent = !r.data.folders.length ? 'No subfolders with photos in this gallery folder' : fresh.length ? `Added ${plural(fresh.length, 'section')}. Save to apply.` : 'Every subfolder is already a section';
     } }), sectionMsg));
-  const collectSections = () => [...sectionRows.children].map(r => r.get());
+  const collectSections = () => rowsOf(sectionRows).map(r => r.get());
   const tagsInput = tagEditor(g.tags || [], touch);
   const general = section('General', 'Name, date, order, cover', true,
     h('div', { class: 'form1' },

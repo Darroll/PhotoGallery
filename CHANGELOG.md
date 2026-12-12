@@ -2,6 +2,10 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.12.3
+
+- **Fixed: Save changes did nothing after adding a YouTube link** when a browser extension put its own button next to the link (the page read that button as a link and stopped). Save now reads only its own link and section rows.
+
 ## 2.12.2
 
 - **Save changes on a gallery's settings never fails silently.** Pressing it now shows **Saving...**, and if the save can't go through (a dropped connection, a page error, or the server turning it down), the bar says why and keeps your changes, instead of staying on **Unsaved changes** with nothing happening.
