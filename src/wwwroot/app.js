@@ -3939,7 +3939,7 @@ async function viewGallerySettings(app, id) {
     thumb.onerror = () => { thumb.hidden = true; };
     const showThumb = (bust) => {
       const m = url.value.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/);
-      if (!m) { thumb.hidden = true; return; }
+      if (!m || url.value.trim() !== (l.url || '').trim()) { thumb.hidden = true; return; }   // a link not saved yet has no preview to ask for
       thumb.src = `/vthumb/${m[1]}` + (bust ? `?t=${Date.now()}` : '');
     };
     url.addEventListener('change', () => showThumb(false));
