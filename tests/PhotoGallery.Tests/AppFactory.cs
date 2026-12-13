@@ -51,7 +51,7 @@ public class AppFactory : WebApplicationFactory<Program>
     /// <summary>A browser-like client (cookies on, no automatic redirects) that sends the header the admin API insists on.</summary>
     public HttpClient NewClient()
     {
-        var c = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        var c = CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = ClientOptions.BaseAddress, AllowAutoRedirect = false, HandleCookies = true });
         c.DefaultRequestHeaders.Add("X-Requested-With", "pg");
         return c;
     }
@@ -74,7 +74,7 @@ public class AppFactory : WebApplicationFactory<Program>
             }
         }
         finally { loginGate.Release(); }
-        var admin = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        var admin = CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = ClientOptions.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
         admin.DefaultRequestHeaders.Add("X-Requested-With", "pg");
         admin.DefaultRequestHeaders.Add("Cookie", adminCookie);
         return admin;

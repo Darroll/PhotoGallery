@@ -18,6 +18,21 @@ jobs:
       - name: Tests
         run: dotnet test tests/PhotoGallery.Tests -c Release --nologo
 
+  # The real pages in a headless Chromium: a parent saving her player's photos on a phone, the viewer, admin Save.
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Build
+        run: dotnet build tests/PhotoGallery.BrowserTests -c Release --nologo
+      - name: Install Chromium
+        run: pwsh tests/PhotoGallery.BrowserTests/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
+      - name: Browser tests
+        run: dotnet test tests/PhotoGallery.BrowserTests -c Release --nologo --no-build
+
   # dotnet test doesn't touch the Dockerfile, so base-image bumps need their own check.
   docker-build:
     runs-on: ubuntu-latest
