@@ -392,6 +392,7 @@ public static class PublicApi
 
             var hiddenCover = GalleryRules.HiddenCoverId(g);
             var photos = await db.Photos.Where(p => p.GalleryId == g.Id && p.Id != hiddenCover && (p.Approved || a.Admin)).ToListAsync();
+            var all = photos;
             if (input.Ids is { Count: > 0 })
             {
                 var wanted = input.Ids.Where(n => n > 0).Take(PhoneSaves.MaxPhotos).ToHashSet();
@@ -400,7 +401,7 @@ public static class PublicApi
             else if (input.Section == null && string.IsNullOrWhiteSpace(input.Player)) return Results.BadRequest("Choose the photos to save");
             if (input.Section != null) photos = photos.Where(p => string.Equals(GalleryRules.SectionOf(g, p.RelPath), input.Section, StringComparison.OrdinalIgnoreCase)).ToList();
             if (!string.IsNullOrWhiteSpace(input.Player)) photos = await WithTagAsync(db, photos, input.Player);
-            if (input.Curated == true) photos = photos.Where(p => !p.RawOnly).ToList();   // Curated only: leave out unedited RAW frames
+            if (input.Curated == true) photos = GalleryRules.Curated(g, all, photos);   // Curated only: leave out unedited RAW frames where there are edited ones
             if (photos.Count == 0) return Results.NotFound();
             if (photos.Count > PhoneSaves.MaxPhotos) return Results.BadRequest($"Choose {PhoneSaves.MaxPhotos} photos or fewer at a time");
             // more than one photo at once is a bulk download, so it follows the gallery's ZIP switch
@@ -471,6 +472,7 @@ public static class PublicApi
             var hiddenCover = GalleryRules.HiddenCoverId(g);
             var photos = await db.Photos.Where(p => p.GalleryId == g.Id && p.Id != hiddenCover && (p.Approved || a.Admin))
                 .ToListAsync();
+            var all = photos;
             if (!string.IsNullOrEmpty(ids))
             {
                 var wanted = ids.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -482,7 +484,7 @@ public static class PublicApi
             // one player's photos (the player filter's "Download all"): those carrying the player's tag
             if (!string.IsNullOrWhiteSpace(player)) photos = await WithTagAsync(db, photos, player);
             // Curated only (as the visitor sees the gallery): leave out unedited RAW frames. An edited photo's own RAW still comes with raw=true.
-            if (curated == true) photos = photos.Where(p => !p.RawOnly).ToList();
+            if (curated == true) photos = GalleryRules.Curated(g, all, photos);
             photos = GalleryRules.Sort(photos, g, x => x.TakenAt, x => x.Name, x => x.AddedAt);
             if (photos.Count == 0) return Results.NotFound();
             if (!await access.TryConsumeDownloadAsync(a)) return Results.StatusCode(410);
@@ -521,6 +523,8 @@ public static class PublicApi
                         var path = cfg.ResolvePhoto(p, p.RelPath);
                         if (path != null && File.Exists(path)) await AddFile(path, p.Name);
                     }
+                    else if (await images.GetSourceAsync(p) is { } prev && File.Exists(prev))
+                        await AddFile(prev, baseName + ".jpg");   // a RAW frame with no edit yet: the camera's own full-size JPEG inside the RAW
                 }
                 else
                 {

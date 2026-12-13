@@ -32,8 +32,20 @@ public class ImageService(AppConfig cfg, SettingsService settings, ILogger<Image
         return await ExtractRawPreviewAsync(raw, dest) ? dest : null;
     }
 
+    /// <summary>The preview picture inside a RAW file, by path; null for a file it does not know. Tests set this so no ExifTool is needed.</summary>
+    public static Func<string, byte[]?>? RawPreviewOverride;
+
+    /// <summary>Whether the preview of this RAW file can be read, so the RAW can be shown on its own (ExifTool is installed).</summary>
+    public bool CanShowRaw(string raw) => cfg.ExifTool != null || RawPreviewOverride?.Invoke(raw) != null;
+
     public async Task<bool> ExtractRawPreviewAsync(string raw, string dest)
     {
+        if (RawPreviewOverride?.Invoke(raw) is { } fake)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+            await File.WriteAllBytesAsync(dest, fake);
+            return true;
+        }
         if (cfg.ExifTool == null) return false;
         Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
         var tmp = dest + ".tmp";
