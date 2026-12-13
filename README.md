@@ -298,17 +298,9 @@ The gallery ships with a general-purpose photo license (personal, non-commercial
 
 ## Versioning
 
-The version shown at the bottom right of every page is `<Version>` in `src/PhotoGallery.csproj` plus the git commit it was built from (hover for the build time). Bump `<Version>` for a release; `release.sh` passes the commit and build time into the image.
+The version shown at the bottom right of every page is `<Version>` in `src/PhotoGallery.csproj` plus the git commit it was built from (hover for the build time). Bump `<Version>` for a release; the image build passes the commit and build time in.
 
-**Public releases.** Pushing to `main` publishes only `ghcr.io/darroll/photogallery:edge` (and `:sha-<commit>`), after the tests pass. The `:latest` tag, which the Community Apps template installs and Unraid's "check for updates" follows, moves only when you publish a release:
-
-```bash
-# 1. bump <Version> in src/PhotoGallery.csproj and add a CHANGELOG.md entry, commit, push
-# 2. tag the commit with the same number
-git tag v1.1.0 && git push origin v1.1.0
-```
-
-The workflow refuses a tag that does not match `<Version>`, runs the tests, then publishes `:1.1.0`, `:1.1` and `:latest`. Users can pin `:1.1` in the container to stay on one minor version.
+**Public releases.** Pushing to `main` publishes only `ghcr.io/darroll/photogallery:edge` (and `:sha-<commit>`), after the tests pass. The `:latest` tag, which the Community Apps template installs and Unraid's "check for updates" follows, moves only when you publish a release (see **Releasing** below). A release publishes `:X.Y.Z`, `:X.Y` and `:latest`. Users can pin `:1.1` in the container to stay on one minor version.
 
 ## Development
 
@@ -323,19 +315,20 @@ PHOTO_LIBRARY=/path/to/photos DATA_DIR=./data ADMIN_PASSWORD=dev dotnet run
 dotnet test tests/PhotoGallery.Tests
 ```
 
-The suite (246 tests, a few seconds) covers password hashing, configuration rules (including the SSO / admin password behaviour), the license settings and their placeholders, settings persistence, gallery rules, and the running app end to end: admin sign-in and sign-out, SSO mode, the license API, creating and scanning galleries, protected galleries and unlock, share links and download limits, per-gallery download switches, guest-upload moderation and the security headers. The integration tests start the real app against a throw-away library and data folder, so nothing on your machine is touched. GitHub Actions runs them (plus a syntax check of `app.js` and the shell scripts) on every push and pull request.
+The suite (about 400 tests) covers password hashing, configuration rules (including the SSO / admin password behaviour), the license settings and their placeholders, settings persistence, gallery rules, and the running app end to end: admin sign-in and sign-out, SSO mode, the license API, creating and scanning galleries, protected galleries and unlock, share links and download limits, per-gallery download switches, guest-upload moderation and the security headers. The integration tests start the real app against a throw-away library and data folder, so nothing on your machine is touched. GitHub Actions runs them (plus a syntax check of `app.js`) on every push and pull request.
 
 Add a test whenever you add or fix a feature. `AppFactory` in `tests/PhotoGallery.Tests` boots the app; pass extra environment-style settings to a subclass to test other configurations (see `SsoFactory`).
 
 ## Releasing
 
-From the dev machine, on `main` with everything committed and pushed:
+No command line needed:
 
-```bash
-./deploy.sh
-```
+1. Bump `<Version>` in `src/PhotoGallery.csproj` and add a `CHANGELOG.md` entry, in the pull request that makes the change. Merge it to `main`.
+2. On GitHub, open **Actions -> Release -> Run workflow** on `main`.
 
-It runs the tests, checks that `main` matches GitHub, copies that commit to the Unraid server (`DEPLOY_HOST` and `REGISTRY`, set in a `.deploy.env` file that is not in git), builds the image there with `release.sh` and pushes it to the local registry. Then use "check for updates" / "apply update" on the container in Unraid. `SKIP_TESTS=1 ./deploy.sh` skips the test run.
+The workflow reads `<Version>`, stops if that version was already released, runs the tests, tags the commit `vX.Y.Z` and publishes the image. Then use "check for updates" / "apply update" on the container in Unraid.
+
+To try a branch before it is merged, run **Actions -> Publish image -> Run workflow** on that branch. It publishes only `:sha-<commit>`, never `:latest`. Pushing a `vX.Y.Z` tag by hand still works too: the **Publish image** workflow refuses a tag that does not match `<Version>`.
 
 ### Database backups
 

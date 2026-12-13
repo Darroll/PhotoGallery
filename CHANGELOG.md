@@ -55,83 +55,83 @@ Newest first. "Needs attention" marks anything an existing user must do when upd
 
 - **The viewer remembers the Details panel.** If you had Details (or Comments) open, it stays open as you move between photos and opens again the next time you view a photo, in any gallery, until you close it with its **Close** button.
 
-## 2.8.0 (not released yet)
+## 2.8.0 (released in 2.8.1)
 
 - **A cleaner photo viewer.** The description no longer sits over the photo: it, the players, the tags, and the caption and alt text each have their own section in the viewer's **Details**, folded by default. The viewer remembers which sections you opened, so they are open again next time. Only a caption you wrote shows over the photo.
 - **Edit the description from the photo.** As the photographer, open **Details**, **Description** to change the text and **Save**, or **Let the AI write it** to clear it and have the AI write a new one.
 - **Your edits are kept as facts.** What you write becomes notes for the AI. It stays exactly as written until the players on the photo change; then the AI writes it again from your notes, keeping your facts ("warm-ups", "pre-match gathering") and only changing who is named, so it won't turn warm-ups into "the game is paused". **Let the AI write it** drops your notes too.
 
-## 2.7.3 (not released yet)
+## 2.7.3 (released in 2.8.1)
 
 - **Known players are named, others keep their number.** A player in a description is called by her roster name when the roster has one ("Lilly did a thing") and by her number when it does not ("#3 did a thing"), whether or not the team uses names in tags. Players tagged on the photo are always named this way. The AI also gets the gallery team's roster, so a player in our jersey whose number it reads clearly is named the same way even before she is tagged; a number not on the roster, and any player in the other team's colors, is never named or numbered. Adding or changing a name on the roster rewrites the descriptions.
 
-## 2.7.2 (not released yet)
+## 2.7.2 (released in 2.8.1)
 
 - **Descriptions use team and player names.** The AI is told our team's name and calls it that ("Hurricanes"), never "the yellow team". The other team's name comes from the section or gallery title ("Hurricanes vs Rovers", "vs. Rovers", "against Rovers"); without one it is "the opponents". When the team uses names in tags, tagged players are named ("Reagan heads the ball"); otherwise by number ("#11"). A "Player 11" the AI reads off an untagged jersey is taken out. Descriptions written before this update are written again with the new wording.
 
-## 2.7.1 (not released yet)
+## 2.7.1 (released in 2.8.1)
 
 - **Descriptions show as captions.** A photo without a caption of its own shows its scene description under it in the viewer, and uses it as alt text when it has none. Captions you write still come first, and descriptions are kept apart from them so a retag can rewrite the AI's text without touching yours.
 - **Watch descriptions being written.** Settings, **Automatic tagging** has a **Descriptions** panel: the photo being described now, how many are waiting (or why it is waiting: switched off, no provider, a player check running, backing off after failures), and the latest 20 results with their text, time, whether a retag caused them, and any errors. It refreshes every few seconds while it works.
 
-## 2.7.0 (not released yet)
+## 2.7.0 (released in 2.8.1)
 
 - **Search by what is happening in a photo.** Switch on **Describe each photo so parents can search for it** in Settings, **Automatic tagging**, and the AI writes a sentence or two about each photo's scene: the action (a header, a save, a corner kick, a celebration), the weather and light, and the setting. Parents then find photos in their own words: "header in the rain" finds "#10 wins a header as rain pours down". Every word that matters must appear, in any order (small words like "the" are left out), and "headers" also finds "header". Site search covers descriptions, results show them under the photo, and each gallery with descriptions or captions has a **Search this gallery** box that works together with the player chips.
 - **Only our own players are named.** The AI is told which of the gallery team's players are tagged on the photo and may name only them, the way parents already see them: by number ("#10"), or by name and number ("Emma (#10)") when the team uses names in tags. Other players in our jersey are "a teammate", and opponents are described only in general words ("a defender in red"), never by number or name; a number the AI reads anyway that is not one of our tagged players is taken out. In a gallery that checks new photos for players, a photo is described after its player check, so it is written once with the players.
 - **Retagging rewrites the description.** When a photo's players change (a player identified, a number corrected, a tag removed, the gallery's team changed, or the team switched to or from names), the AI's description is written again with the new players, usually within a minute. A description you write or edit yourself (**Edit** in the photo's info panel) is never replaced; clear it to have the AI write a new one. The settings page shows how many photos have a description and can retry photos that failed three times. Descriptions use the same providers, in the same order, as player tagging, one photo at a time and never while a player check runs. A cloud provider bills for each photo.
 - Updating adds five columns to the photos table; a copy of the database is saved first. Descriptions are off until you switch them on.
 
-## 2.6.2 (not released yet)
+## 2.6.2 (released in 2.8.1)
 
 - **The roster is one row per player.** On Settings, **Teams**, each season's roster is a list of rows: the jersey number, the name, and on the right the other teams a player with that name is on, such as "also #11 on East Ridge (Fall 2026)" (seasons of the same team are not listed; to unlink two girls, change the name on one roster). The number box takes any number, or offers the numbers the AI found in this team's photos, with how many photos each was found in. Numbers found but not on the roster yet are shown as buttons under the roster that add a row with that number. A number used twice, or a name without a number, is marked before saving. Pasting a whole roster ("10 Emma" per line) into a number box still fills one row per line.
 
-## 2.6.0 (not released yet)
+## 2.6.0 (released in 2.8.1)
 
 - **Teams have seasons.** Each season of a team (Fall 2026, Spring 2027) has its own roster and its own jerseys, for a year with special pink jerseys. Settings, **Teams** shows one card per team with its seasons inside, newest first. **Start season** on a team's card begins the next season with the last season's roster and jerseys, so only the players who left or joined change. A gallery picks the team season in its Players section: the AI looks for that season's numbers in that season's jerseys, and the home page lists the gallery under that season (the gallery's own Season box still wins, and galleries without a team still go by the event date). The home page's team chips, the search team filter and the admin list's team filter cover every season of a team.
 - **A girl is one player across teams and seasons.** Type her name the same way on every roster she is on (Reagan as #42 on OCSS and #11 on East Ridge, or a new season), and she is one player: a parent who follows her on any team gets her new photos from all of them in one email, and stopping on any team stops all of them. In each gallery her chip shows that roster's number. Names still stay off the site unless the team puts names in tags; two different girls with the same name need names that differ ("Emma S." and "Emma K."). Players without a name stay separate.
 - Updating adds a season to each team (empty for the teams you have now; type one in to start using seasons) and links players with the same name on different rosters. A copy of the database is saved first. Photo tags do not change.
 
-## 2.5.0 (not released yet)
+## 2.5.0 (released in 2.8.1)
 
 - **Galleries are grouped by season on the home page.** This season's galleries come first and open; earlier seasons are folded under their heading ("Spring 2026, 4 galleries") and open with a tap, so parents find this season's games straight away. A gallery's season comes from its event date (or the day it was made): Fall is August to December and Spring January to July. Settings, **Site and appearance** can switch to August-to-July seasons ("2026-27 season"), calendar years, or off (one list as before). To name a season yourself, such as "Indoor 2027", type it in the gallery's new **Season** box; galleries with the same season are listed together. A preset carries the Season box too. Inside each season the galleries keep the home page order.
 - **Team filter.** When the home page has team galleries (the team set in a gallery's Players section) next to galleries of another team or of none, a row of team chips shows only that team's galleries. The choice is kept in the address (`/?team=3`, so it can be shared) and remembered on that device. Search has a team filter under Filters, and the admin Galleries list filters by team and season and shows both on each row.
 - Updating adds one column to the database; a copy of the database is saved first.
 
-## 2.4.0 (not released yet)
+## 2.4.0 (released in 2.4.0)
 
 - **Gallery presets.** Set up one gallery the way you like, then press **Save as preset** at the bottom of its settings. New galleries can start with those settings: who can open it and its password, invited groups, tags, location, downloads, RAW and curated only, likes and comments, watermark, the team and its jersey, automatic player checks, parent suggestions and follow a player. The new gallery box on the Galleries page has a preset picker and says what the preset sets, so a weekly game gallery needs only a folder (the title starts as the folder name), and its new photos are checked for players straight away when the preset says so. One preset can be the one new galleries start with; manage them in Settings, **Gallery presets**. Title, dates, cover, links and sections are never part of a preset, and changing a preset does not change galleries already made with it.
 - Presets are kept with the other site settings (and in a settings export). The database does not change.
 
-## 2.3.2 (not released yet)
+## 2.3.2 (released in 2.3.2)
 
 - **The right-click fix menu in a gallery's Players section stays open.** It closed at the slightest scroll, including the page settling as photos load, so it could vanish as soon as it opened. It now closes only when you really scroll away (or click elsewhere, or press Escape). The database does not change.
 
-## 2.3.1 (not released yet)
+## 2.3.1 (released in 2.3.2)
 
 - **Follow a player is one site-wide switch.** Turn it on once at the top of Settings, **Teams**, and every team gallery offers it. A gallery's Players section can still turn it off (or on) for that gallery alone. A follow is for the player (team and number), so one follow covers every gallery of the team.
 - **Follow from more places.** In the photo viewer, the players under a photo have a ☆ to follow them. Signed-in visitors get a **★ My players** page (in the header) listing the teams they can follow, with a tap to follow or stop. Every email links to it.
 
-## 2.3.0 (not released yet)
+## 2.3.0 (released in 2.3.2)
 
 - **Parents can follow a player.** A new switch in each gallery's Players section, off by default, lets signed-in visitors pick a player's chip and tap **Follow #10**. They then get an email, once a day at most, listing the new photos of each player they follow, with a link that opens the gallery on that player. Only approved tags count, after they have stood for 30 minutes, and only in the team's galleries that allow following and that the visitor can open. Players are named by number unless the team uses names in tags. Every email has a stop link, and the privacy tools export and delete follows. Needs sign-in (SSO) and email alerts with the site address.
 - Updating adds a table and two columns to the database; a copy of the database is saved first. Tags already on photos count as old, so nobody is emailed about them.
 
-## 2.2.4 (not released yet)
+## 2.2.4 (released in 2.2.4)
 
 - **Tag suggestions stay with the gallery's team.** The + tag box on a gallery or a photo now suggests ordinary tags plus the player tags of that gallery's team only. A gallery without a team suggests no player tags. Tags already on a photo stay as they are, and the Tags settings page still lists every tag. The database does not change.
 
-## 2.2.3 (not released yet)
+## 2.2.3 (released in 2.2.4)
 
 - **Tag players while looking at a photo.** The photo viewer shows a **Players** row under each photo with everyone tagged in it, apart from the other tags. The admin sees suggestions still waiting (dashed, with ✓ and ×) and **+ Tag players**, which opens the roster: tap every player in the photo, tap a lit one to untag it, and **Save**. Numbers not on the roster can be typed there too and wait until the player is added.
 - **Review grid.** The suggestions waiting in a gallery's Players section are now large photo cards that show the tags each photo already has. Click photos to select them (Shift-click for a run, or **Select all**), then **Approve selected**, **Reject selected**, **Add to selected** (tag one more player on all of them) or **Change to** (the same misread number on several photos). The right-click fix menu still works on each card.
 - **Parents can suggest player tags.** A new switch in each gallery's Players section, off by default, lets signed-in visitors tap **Tag a player** under a photo and pick the players they see. Their suggestions wait in the review grid marked *from* their name, and nothing is tagged until you approve it. They see jersey numbers only, unless the team uses names in tags. Needs sign-in (SSO) set up.
 - Updating adds one column to the database; a copy of the database is saved first.
 
-## 2.2.2 (not released yet)
+## 2.2.2 (released in 2.2.4)
 
 - **Fixing misread numbers is quicker.** In a gallery's Players section, right-click a photo (in the review list or under *Numbers not on the roster*) for a menu with your roster numbers: click the right one, or type another and press Enter, or choose **Not a player**; suggestions also have **Approve** and **Reject** there. The photo is marked as fixed in place, so the list stays put while you fix a handful. A number read wrongly on several photos (2 for 12) can be moved in one go: tick those photos and use **Change ticked photos to** with the right number. A photo can also be moved to a number that is not on the roster yet (for example when you do not know the player's name): it waits with that number's other photos under *Numbers not on the roster*, and is tagged as soon as you add the player. Up to 60 photos are shown for each number not on the roster. Shift and right-click still opens the browser's own menu. The database does not change.
 
-## 2.2.1 (not released yet)
+## 2.2.1 (released in 2.2.4)
 
 - **Save to phone works on Android.** Android's Chrome shares at most 10 files and 50 MB at a time, so it refused larger batches and big edited photos ("Your phone would not open the share sheet"). Photos now go 10 at a time and under 50 MB per batch. Edited photos saved as PNG, and any original over 20 MB, are sent to the phone as a high-quality JPEG (up to 4096 px) instead of the full file. If the phone still refuses, the message now says why.
 
@@ -139,7 +139,7 @@ Newest first. "Needs attention" marks anything an existing user must do when upd
 
 - **Saving to a phone takes fewer taps.** On a phone that can save to its photo app (iPhone and Android browsers), the photo viewer's **Download** button is now **Save**: one tap puts that photo in the photo app, with **Sizes and formats…** there for the full choices. When choosing photos, a **long press** on a photo starts choosing (no need to find **Select** first), and the bar at the bottom has **Save to phone** straight away. A player's button reads **Save all N photos of #10** and goes straight to saving. When the photos are ready quickly, the phone's share sheet opens without the extra "Save the photo" tap. After the chosen photos are saved, the choice is cleared. Where the license must be agreed first, the download sheet opens as before. The database does not change.
 
-## 2.1.2 (not released yet)
+## 2.1.2 (released in 2.2.4)
 
 - **RAW files come along by default.** In a gallery that allows RAW downloads, *Include the RAW files* in the download sheet is now ticked by default, so a ZIP of a player, a section, picked photos or the whole gallery holds each edited photo plus its RAW file (in a RAW folder) unless the visitor unticks it. The admin sees the option in every gallery. The database does not change.
 

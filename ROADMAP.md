@@ -16,7 +16,7 @@ Legend: [x] done, [ ] to do, (?) waiting for a decision (see "Open questions"), 
 
 ### Definition of done (every item)
 
-An item is finished only when it has: tests, a database migration if the model changed, a README update, a layout that works on a phone and in every theme, keyboard and screen-reader support, a plain-language label (no jargon), and, if it can fail, a line on the Overview health page. Then `./deploy.sh` and a push to GitHub.
+An item is finished only when it has: tests, a database migration if the model changed, a README update, a layout that works on a phone and in every theme, keyboard and screen-reader support, a plain-language label (no jargon), and, if it can fail, a line on the Overview health page. Then merge to `main` and publish it with the **Release** workflow (see README, Releasing).
 
 ## Already built
 
@@ -40,7 +40,7 @@ Done in the repo and on GitHub: template `templates/photogallery.xml`, icon, `ca
 - [x] **Put the thread URL in the template.** Set `<Support>` in `templates/photogallery.xml` (it points at GitHub issues now), commit and push.
 - [x] **Test the template on a clean setup.** Done: installs and starts from the Apps tab with the password in the log.
 - [x] **Submit to Community Applications.** Auto-approved; goes live in the next Community Applications update. Post the repository (`https://github.com/Darroll/PhotoGallery`) in the Community Applications thread / submission form and answer the moderators' review comments.
-- [ ] **Keep the image fresh.** Each push to `main` rebuilds `:latest`; check the Actions tab after a release (a failed build leaves users on the old image). Dependabot already covers NuGet and Docker.
+- [ ] **Keep the image fresh.** Each push to `main` rebuilds `:edge`, and the **Release** workflow moves `:latest`; check the Actions tab after a release (a failed build leaves users on the old image). Dependabot covers NuGet, Docker and the GitHub Actions the builds use.
 - [ ] (optional) Replace the placeholder `unraid/icon.png` with your own artwork; add screenshots to the README for the listing.
 
 ## Order of work
@@ -131,22 +131,21 @@ The main use is photos of a youth soccer team plus a link to the game film, shar
 
 | # | Work | Effort | Complexity | Seen in |
 |---|---|---|---|---|
-| 30 | [x] **Save to phone** (built, not yet released): on a phone, save picked photos straight to the camera roll (share sheet with files) instead of a ZIP that phones handle badly. 2.2.0 cuts the taps: one-tap Save in the viewer, long press to choose photos, Save to phone in the selection bar and on a player's button | M | Med | Pixieset, Pic-Time apps |
-| 35 | [x] **Automatic player tagging** (built, not yet released) with a vision model: your own Ollama, or Claude or OpenAI with an API key, tried in the order the admin sets (no fallback unless more than one is set up). Team-aware: a roster per team (number to name), and only players in our team's colors are tagged, because the other team can wear the same numbers. Admin reviews before tags go live. Comes before the player filter, which needs the tags | L | Med | Pic-Time (AI search) |
-| 29 | [x] **Player filter in a gallery** (built, not yet released): chips for each player tag (name or jersey number) above the grid, in every visibility including unlisted and protected; "Download all photos of #10" in one click. Builds on bulk tagging and on #35 | M | Med | Pic-Time, Immich (people) |
-| 31 | [x] **Follow a player** (built, not yet released): a signed-in parent follows a player from the gallery's chips and gets at most one email a day about new approved photos of them, in every team gallery they can open. One site-wide switch on the Teams page (off by default), with a per-gallery override; follow from the gallery chips, the photo viewer or a My players page. Numbers only unless the team uses names. Builds on the subscriber digest | M | Med | Pic-Time |
-| 32 | [x] **Gallery presets** (built, not yet released): save a gallery's settings (access, downloads, curated only, team and jersey, player checks, follow a player, tags, groups) under a name; a new gallery picks a preset, or the default one, so a weekly gallery takes one step (with #21) | S | Low | Pixieset |
+| 30 | [x] **Save to phone** (released in 2.1.1): on a phone, save picked photos straight to the camera roll (share sheet with files) instead of a ZIP that phones handle badly. 2.2.0 cuts the taps: one-tap Save in the viewer, long press to choose photos, Save to phone in the selection bar and on a player's button | M | Med | Pixieset, Pic-Time apps |
+| 35 | [x] **Automatic player tagging** (released in 2.1.1) with a vision model: your own Ollama, or Claude or OpenAI with an API key, tried in the order the admin sets (no fallback unless more than one is set up). Team-aware: a roster per team (number to name), and only players in our team's colors are tagged, because the other team can wear the same numbers. Admin reviews before tags go live. Comes before the player filter, which needs the tags | L | Med | Pic-Time (AI search) |
+| 29 | [x] **Player filter in a gallery** (released in 2.1.1): chips for each player tag (name or jersey number) above the grid, in every visibility including unlisted and protected; "Download all photos of #10" in one click. Builds on bulk tagging and on #35 | M | Med | Pic-Time, Immich (people) |
+| 31 | [x] **Follow a player** (released in 2.3.2): a signed-in parent follows a player from the gallery's chips and gets at most one email a day about new approved photos of them, in every team gallery they can open. One site-wide switch on the Teams page (off by default), with a per-gallery override; follow from the gallery chips, the photo viewer or a My players page. Numbers only unless the team uses names. Builds on the subscriber digest | M | Med | Pic-Time |
+| 32 | [x] **Gallery presets** (released in 2.4.0): save a gallery's settings (access, downloads, curated only, team and jersey, player checks, follow a player, tags, groups) under a name; a new gallery picks a preset, or the default one, so a weekly gallery takes one step (with #21) | S | Low | Pixieset |
 | 33 | **Short visitor guide**: a dismissible "how to find and save your photos" card on a gallery | S | Low | Pixieset |
-| 34 | [x] **Seasons and a team filter on the home page** (built, not yet released): galleries grouped by season, newest first with earlier seasons folded (Fall/Spring, August to July, or calendar year, worked out from the event date; a gallery can name its own season, and a preset can carry it), and team chips that show one team's galleries, also in search and the admin list. Not the declined multi-folder library | M | Med | SmugMug, Pixieset, Piwigo |
-| 37 | [x] **Team branding** (built, not yet released): each team gets a logo and a main and second color on the Teams page, shared by all its seasons. Its galleries wear them (accent color, header stripe, logo by the title), the home page shows logos on cards and team chips, and one team can dress every page including the favicon. No CSS | S to M | Low | Pixieset, ShootProof |
-| 38 | **Upload from the admin page / Lightroom publish**: needs a write path, the library is a read-only mount today | M / L | High | All pro hosts, Piwigo |
+| 34 | [x] **Seasons and a team filter on the home page** (released in 2.8.1): galleries grouped by season, newest first with earlier seasons folded (Fall/Spring, August to July, or calendar year, worked out from the event date; a gallery can name its own season, and a preset can carry it), and team chips that show one team's galleries, also in search and the admin list. Not the declined multi-folder library | M | Med | SmugMug, Pixieset, Piwigo |
+| 37 | [x] **Team branding** (released in 2.9.0): each team gets a logo and a main and second color on the Teams page, shared by all its seasons. Its galleries wear them (accent color, header stripe, logo by the title), the home page shows logos on cards and team chips, and one team can dress every page including the favicon. No CSS | S to M | Low | Pixieset, ShootProof |
 | 39 | **Find me by face**: opt-in, processed only on this server, admin-controlled. Faces of minors are biometric data, so this needs its own privacy design and a decision before work starts | XL | High | Pic-Time, Immich |
 
 After Group I, the rest of the comparison, roughly in this order (all new unless marked):
 
 - Expiry reminder email to visitors before a gallery auto-expires (S)
 - Layout choices per gallery: justified rows, masonry, square, spacing (M)
-- [x] Search by description (built in 2.7.0, not yet released): the AI describes each photo's scene, naming only our own tagged players, and rewrites it when the photo is retagged
+- [x] Search by description (built in 2.7.0, released in 2.8.1): the AI describes each photo's scene, naming only our own tagged players, and rewrites it when the photo is retagged
 - Map of where photos were taken (already in Later / ideas)
 - Slideshow with background music (S to M)
 - Translations (already in Later / ideas)
@@ -308,6 +307,7 @@ Ideas Darroll looked at and set aside on 2026-11-23. Not planned; bring one back
 
 - Install on a phone like an app (home-screen icon, works offline for already-viewed photos), was Group I #36 (M)
 - Download PIN separate from the viewing password, for galleries where only families should download (S)
+- Upload from the admin page, and a Lightroom publish plugin, was Group I #38: not wanted, Darroll copies files straight to the file server (M / L)
 
 ## Decided not to do (for now)
 - Report of files skipped by the scanner: put off.
