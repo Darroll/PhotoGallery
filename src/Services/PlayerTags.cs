@@ -296,6 +296,27 @@ public static class PlayerTags
         return new PhotoCheckResult(added, seenOurs, unknown.Select(n => "#" + n.Number).Distinct().ToList(), VisionProvider.Label(answer.Provider), answer.Ms);
     }
 
+    /// <summary>
+    /// Starts a gallery's player tagging over, as if no photo had ever been checked: every player tag on its photos (of any
+    /// team, so a gallery that changed teams is cleared too), every suggestion (waiting, approved or rejected, from the
+    /// model, from you or from parents), every number read that is not on the roster, and the photos' checked marks.
+    /// Numbers you said are not ours stay dismissed, and tags that are not players' (like "Goal") stay on the photos.
+    /// </summary>
+    public static async Task<ResetCounts> ResetGalleryAsync(AppDb db, int galleryId)
+    {
+        var photoIds = db.Photos.Where(p => p.GalleryId == galleryId).Select(p => p.Id);
+        var teams = await db.Teams.AsNoTracking().Include(t => t.Players).ToListAsync();
+        var names = teams.SelectMany(t => t.Players.SelectMany(p => TagNames(t, p))).Select(n => n.ToLower()).Distinct().ToList();
+        var tagIds = names.Count == 0 ? new List<int>() : await db.Tags.Where(t => names.Contains(t.Name.ToLower())).Select(t => t.Id).ToListAsync();
+        var tags = tagIds.Count == 0 ? 0 : await db.PhotoTags.Where(pt => photoIds.Contains(pt.PhotoId) && tagIds.Contains(pt.TagId)).ExecuteDeleteAsync();
+        var suggestions = await db.PlayerSuggestions.Where(s => photoIds.Contains(s.PhotoId)).ExecuteDeleteAsync();
+        var sightings = await db.NumberSightings.Where(x => photoIds.Contains(x.PhotoId) && !x.Dismissed).ExecuteDeleteAsync();
+        await db.Photos.Where(p => p.GalleryId == galleryId).ExecuteUpdateAsync(s => s.SetProperty(p => p.PlayersCheckedAt, (DateTime?)null).SetProperty(p => p.PlayerCheckAttempts, 0));
+        return new ResetCounts(tags, suggestions, sightings);
+    }
+
+    public record ResetCounts(int Tags, int Suggestions, int Numbers);
+
     /// <summary>The source of a number the admin set by hand.</summary>
     public const string AdminSource = "admin";
 

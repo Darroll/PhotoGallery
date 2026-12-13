@@ -439,6 +439,23 @@ public static class PlayerApi
             return Results.Accepted();
         });
 
+        // start the gallery's tagging over: wipe every player tag and suggestion, then check every photo again (for example
+        // after fixing the jersey the team wore). Refused while a check is running, so the two never write at the same time.
+        secured.MapPost("/galleries/{id:int}/players/reset", async (int id, HttpContext ctx, AppDb db, PlayerTagJobs jobs, SettingsService settings) =>
+        {
+            if (!Csrf(ctx)) return Results.BadRequest("missing header");
+            var g = await db.Galleries.FindAsync(id);
+            if (g == null) return Results.NotFound();
+            if (jobs.Status(id).Running) return Results.Conflict("A check is running for this gallery. Stop it first, then start over.");
+            var removed = await PlayerTags.ResetGalleryAsync(db, id);
+            // check again straight away when it can; otherwise the photos wait for Check, like new ones
+            string? notStarted = settings.Vision.Chain.Count == 0 ? "No AI provider is set up yet. Open Settings, Automatic tagging."
+                : g.TeamId == null ? "Choose the team for this gallery first."
+                : !await db.Players.AnyAsync(p => p.TeamId == g.TeamId) ? "Add the team's players (their numbers) first." : null;
+            var started = notStarted == null && jobs.Start(id, g.Title, null, false);
+            return Results.Ok(new { removed.Tags, removed.Suggestions, removed.Numbers, started, notStarted });
+        });
+
         secured.MapPost("/galleries/{id:int}/players/stop", (int id, HttpContext ctx, PlayerTagJobs jobs) =>
         {
             if (!Csrf(ctx)) return Results.BadRequest("missing header");
