@@ -2,6 +2,11 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.12.4
+
+- **Galleries load less on a phone.** The admin pages are now a separate file (`admin.js`) that is only fetched when you open an admin page. A visitor's browser downloads about 145 KB of script instead of 400 KB. Nothing looks or works differently.
+- **Fixed: the Comments page in the admin showed "Could not load."** With "All galleries" chosen it asked the server for an empty gallery number, which the server refused. Found by the new browser tests.
+
 ## 2.12.3
 
 - **Fixed: Save changes did nothing after adding a YouTube link** when a browser extension put its own button next to the link (the page read that button as a link and stopped). Save now reads only its own link and section rows.

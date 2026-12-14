@@ -57,6 +57,20 @@ public class BasicsTests(AppFactory app) : IClassFixture<AppFactory>
     }
 
     [Fact]
+    public async Task Admin_pages_are_a_separate_script_that_visitors_do_not_get()
+    {
+        var c = app.NewClient();
+        var appJs = await c.GetStringAsync("/app.js");
+        Assert.DoesNotContain("function viewSettings(", appJs);
+        Assert.Contains("loadAdmin", appJs);
+        var admin = await c.GetAsync("/admin.js");
+        Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
+        Assert.Equal("text/javascript", admin.Content.Headers.ContentType?.MediaType);   // a real file, not the app page
+        Assert.Contains("function viewSettings(", await admin.Content.ReadAsStringAsync());
+        Assert.DoesNotContain("admin.js", await c.GetStringAsync("/"));   // the page itself only loads app.js
+    }
+
+    [Fact]
     public async Task Security_headers_are_present()
     {
         var r = await app.NewClient().GetAsync("/");

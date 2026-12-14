@@ -14,6 +14,8 @@ public class ParentTests(LiveApp app) : IClassFixture<LiveApp>
         var (slug, _, _) = await app.TeamGalleryAsync("Saturday game", ("a.jpg", "10"), ("c.jpg", "10"), ("b.jpg", "7"));
         var errors = new List<string>();
         var page = await app.PhoneAsync(errors);
+        var scripts = new List<string>();
+        page.Request += (_, r) => { if (r.ResourceType == "script") lock (scripts) scripts.Add(new Uri(r.Url).AbsolutePath); };
         await page.GotoAsync($"/g/{slug}");
 
         var bar = page.Locator(".player-bar");
@@ -37,6 +39,7 @@ public class ParentTests(LiveApp app) : IClassFixture<LiveApp>
 
         var shared = await page.EvaluateAsync<string[]>("window.__shared");
         Assert.Equal(new[] { "a.jpg", "c.jpg" }, shared.Order().ToArray());
+        Assert.DoesNotContain("/admin.js", scripts);   // a parent's phone never downloads the admin pages
         Assert.True(errors.Count == 0, string.Join("\n", errors));
     }
 
