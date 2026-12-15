@@ -83,6 +83,7 @@ public static class PublicApi
                 .SelectMany(s => s.Galleries.Select(g => new
                 {
                     g.Id, g.Slug, g.Title, g.Description, g.Location, eventDate = g.EventDate, eventEndDate = g.EventEndDate, cover = g.CoverPhotoId, count = counts[g.Id],
+                    game = GalleryRules.GameOut(GalleryRules.GameOf(g)),
                     g.Visibility, expired = g.ExpiresAt != null && g.ExpiresAt <= now,
                     tags = galleryTags.TryGetValue(g.Id, out var gt) ? gt : new List<string>(),
                     season = s.Season,
@@ -158,7 +159,9 @@ public static class PublicApi
                 playerTagging = PhotoPlayersApi.Can(ctx, g),
                 follow,
                 team = TeamLook.ForVisitors(followTeam),
-                g.Location, eventDate = g.EventDate, eventEndDate = g.EventEndDate, coverMode = g.CoverMode, shareUrl = GalleryRules.ShareUrl(g, null, settings.Email.SiteUrl, $"{ctx.Request.Scheme}://{ctx.Request.Host}"), hideRawOnly = g.HideRawOnly, layout = g.Layout.ToString().ToLowerInvariant(), allowLikes = g.AllowLikes, allowComments = g.AllowComments, allowFeedback = g.AllowFeedback, showLikeCounts = g.ShowLikeCounts || admin, links = GalleryRules.Links(g).Select(l => new { l.Label, l.Url, videoId = GalleryRules.YouTubeId(l.Url), category = GalleryRules.CategoryOf(l), button = GalleryRules.ButtonOf(l), l.Note, preview = previews && GalleryRules.CategoryOf(l) == "external" ? ExternalLinkPreviews.ForPage(cfg, l.Url) : null }), sections = layout.Select(s => new { folder = s.Folder, s.Title, count = sectionCounts.GetValueOrDefault(s.Folder), links = (s.Links ?? new()).Select(l => new { l.Label, l.Url, videoId = GalleryRules.YouTubeId(l.Url), category = GalleryRules.CategoryOf(l), button = GalleryRules.ButtonOf(l), l.Note }) }), favorites = favoriteIds, favoriteName, sizes =GalleryRules.Sizes(g, cfg), formats = GalleryRules.Formats(g),
+                game = GalleryRules.GameOut(GalleryRules.GameOf(g)),
+                schedule = followTeam is { ScheduleUrl.Length: > 0 } st ? st.ScheduleUrl : null,
+                g.Location, eventDate = g.EventDate, eventEndDate = g.EventEndDate, coverMode = g.CoverMode, shareUrl = GalleryRules.ShareUrl(g, null, settings.Email.SiteUrl, $"{ctx.Request.Scheme}://{ctx.Request.Host}"), hideRawOnly = g.HideRawOnly, layout = g.Layout.ToString().ToLowerInvariant(), allowLikes = g.AllowLikes, allowComments = g.AllowComments, allowFeedback = g.AllowFeedback, showLikeCounts = g.ShowLikeCounts || admin, links = GalleryRules.Links(g).Select(l => new { l.Label, l.Url, videoId = GalleryRules.YouTubeId(l.Url), category = GalleryRules.CategoryOf(l), button = GalleryRules.ButtonOf(l), l.Note, preview = previews && GalleryRules.CategoryOf(l) == "external" ? ExternalLinkPreviews.ForPage(cfg, l.Url) : null }), sections = layout.Select(s => new { folder = s.Folder, s.Title, count = sectionCounts.GetValueOrDefault(s.Folder), links = (s.Links ?? new()).Select(l => new { l.Label, l.Url, videoId = GalleryRules.YouTubeId(l.Url), category = GalleryRules.CategoryOf(l), button = GalleryRules.ButtonOf(l), l.Note }), game = GalleryRules.GameOut(s.Game) }), favorites = favoriteIds, favoriteName, sizes =GalleryRules.Sizes(g, cfg), formats = GalleryRules.Formats(g),
                 allowDownload = g.AllowDownload,
                 allowOriginal = g.AllowDownload && !locked,
                 allowRaw = g.AllowDownload && g.AllowRaw && !locked,

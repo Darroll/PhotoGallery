@@ -42,6 +42,7 @@ public static class PlayerPageApi
                     {
                         slug = x.Gallery.Slug, title = x.Gallery.Title, location = x.Gallery.Location,
                         eventDate = x.Gallery.EventDate, eventEndDate = x.Gallery.EventEndDate,
+                        game = GalleryRules.GameOut(GalleryRules.GameOf(x.Gallery)),
                         // the gallery opens filtered to her, where "Save all" and the download options are
                         player = PlayerTags.TagName(x.Team, x.Player),
                         number = x.Player.Number, team = x.Team.Name,

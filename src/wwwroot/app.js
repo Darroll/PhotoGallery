@@ -507,6 +507,7 @@ async function viewPlayerPage(app, token) {
           h('div', { class: 'row likes-head' },
             h('h3', {}, h('a', { href: base + q, text: g.title })), h('span', { class: 'grow' }),
             h('a', { class: 'btn pp-open', href: base + q, title: `Open ${g.title} showing only ${d.label}, to save or download`, text: `${plural(g.photos.length, 'photo')} →` })),
+          gameLine(g.game, 'player'),
           eventLine(g) ? h('p', { class: 'muted pp-when', text: eventLine(g) + (d.places.length > 1 ? ` · #${g.number} ${g.team}` : '') }) : null,
           h('div', { class: 'likes-grid pp-grid' }, g.photos.map(p =>
             h('a', { class: 'like-ph', href: `${base}/p/${p.id}${q}`, title: p.name },
@@ -533,8 +534,17 @@ function renderHeader() {
   paintLook();
 }
 
-// On gallery cards the date and the location each get their own line.
-const eventLines = (g) => eventParts(g).map(t => h('span', { class: 'muted', text: t }));
+// On gallery cards the game, the date and the location each get their own line.
+const eventLines = (g) => [gameLine(g.game, 'card'), ...eventParts(g).map(t => h('span', { class: 'muted', text: t }))];
+// The game a gallery or section is of: "vs Lakeside United", the result as a badge ("Won 3–1") and a note ("League"). Null without one.
+function gameLine(game, where) {
+  if (!game) return null;
+  const kind = !game.result ? '' : game.us > game.them ? ' won' : game.us < game.them ? ' lost' : ' tied';
+  return h(where === 'card' ? 'span' : 'p', { class: 'game-line game-' + where },
+    game.opponent ? h('span', { class: 'game-vs', text: 'vs ' + game.opponent }) : null,
+    game.result ? h('span', { class: 'game-result' + kind, text: game.result }) : null,
+    game.note ? h('span', { class: 'muted game-note', text: game.note }) : null);
+}
 function eventLine(g) { return eventParts(g).join(' · '); }
 // The date and the place of a gallery as separate pieces (either may be missing).
 function eventParts(g) {
@@ -782,6 +792,7 @@ async function viewGallery(app, slug) {
     : h('h1', { class: 'g-title', text: G.title }));
   const status = adminStatus(G, G.admin, false);
   if (status) app.append(status);
+  if (G.game) app.append(gameLine(G.game, 'head'));
   if (G.eventDate || G.location) app.append(h('p', { class: 'muted', text: eventLine(G) }));
   if (G.coverMode === 2 && G.cover) app.append(h('img', { class: 'g-banner', src: `/img/${G.cover}/view`, alt: '' }));
   const headerTags = tagLine(G.tags, galleryTagEdit(G));
@@ -794,8 +805,9 @@ async function viewGallery(app, slug) {
       h('span', { class: 'vid-title', text: l.label }),
       l.note ? h('span', { class: 'vid-note muted', text: l.note }) : null)));
   if (vids.length) app.append(h('h2', { class: 'vid-head', text: vids.length === 1 ? 'Video' : 'Videos' }), videoCards(vids));
-  if (buttons.length) app.append(h('div', { class: 'footage' }, buttons.map(l =>
-    h('a', { class: 'btn footage-link', href: l.url, target: '_blank', rel: 'noopener noreferrer', title: l.note || '', text: '▶ ' + l.label }))));
+  const scheduleBtn = G.schedule ? h('a', { class: 'btn footage-link schedule-link', href: G.schedule, target: '_blank', rel: 'noopener noreferrer', title: 'The team\'s game schedule for this season', text: '📅 Season schedule' }) : null;
+  if (buttons.length || scheduleBtn) app.append(h('div', { class: 'footage' }, buttons.map(l =>
+    h('a', { class: 'btn footage-link', href: l.url, target: '_blank', rel: 'noopener noreferrer', title: l.note || '', text: '▶ ' + l.label })), scheduleBtn));
   if (G.link) {
     const bits = [];
     if (G.link.expires) bits.push('link expires ' + fmtDate(G.link.expires));
@@ -1032,7 +1044,7 @@ async function viewGallery(app, slug) {
         const key = s.folder.toLowerCase(), on = key === activeSec;
         return h('button', { class: 'sec-tab' + (on ? ' on' : ''), role: 'tab', 'aria-selected': on ? 'true' : 'false', title: s.title,
           onclick: () => { activeSec = key; try { history.replaceState(history.state, '', location.pathname + location.search + '#s=' + encodeURIComponent(s.folder)); } catch { } fill(); } },
-          s.title, h('span', { class: 'sec-count', title: tabCountTitle(key), text: tabCount(key) }));
+          s.title, s.game && s.game.result ? h('span', { class: 'sec-result', text: s.game.result }) : null, h('span', { class: 'sec-count', title: tabCountTitle(key), text: tabCount(key) }));
       }));
       if (!openSec) grid.replaceChildren(h('p', { class: 'muted', text: none }));
       else {
@@ -1049,6 +1061,7 @@ async function viewGallery(app, slug) {
             h('span', { class: 'muted', text: plural(photos.filter(p => p.approved).length, 'photo') + (hiddenRaw && photos.length ? ` (${hiddenRaw} unedited RAW hidden)` : '') }),
             h('span', { class: 'grow' }),
             G.allowDownload && G.allowZip && photos.length ? h('button', { text: 'Download…', title: 'Download this section as a ZIP', onclick: () => openDownloadSheet({ section: s, scope: 'section' }) }) : null),
+          gameLine(s.game, 'section'),
           vids.length ? videoCards(vids) : null,
           others.length ? h('div', { class: 'footage' }, others.map(l => h('a', { class: 'btn footage-link', href: l.url, target: '_blank', rel: 'noopener noreferrer', title: l.note || '', text: '▶ ' + l.label }))) : null,
           tilesEl));
