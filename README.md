@@ -36,6 +36,7 @@ The galleries below are sample pictures (coloured circles), not real photos.
 | Seasons and teams | Teams have seasons (Settings -> Teams), each with its own roster and jerseys; a girl typed by the same name on several rosters is one player, so following her covers every team and season she plays. The home page lists galleries by season, newest first, with earlier seasons folded away. A gallery's season is its team season, else it comes from the event date (Fall and Spring, August to July, or calendar year: Settings -> Site and appearance) unless a gallery names its own in its **Season** box. When galleries belong to different teams (or some to none), team chips show one team's galleries; search and the admin gallery list filter by team too. |
 | Team logo and colors | Each team gets a logo and a main and second color on Settings -> Teams (shared by all its seasons, no CSS). Its galleries use the main color for buttons and highlights (kept readable in every theme), the second as a stripe under the header, and show the logo in the header and by the title. The home page shows logos on gallery cards and team chips. Tick **Use on every page** for one team to dress the home page, search, galleries without a team and the browser tab icon. |
 | Search by description | Settings -> Automatic tagging -> **Describe each photo**: the AI writes a sentence about each photo's scene (a header in the rain, a save, a celebration) so parents can search in their own words, on the search page or in a gallery's **Search this gallery** box. It names only the gallery team's players tagged on the photo (by roster name, or #number when the roster has no name) and describes opponents only in general words. When a photo is retagged its description is written again. Edit one in the viewer's Details -> Description: your text stays as written, and if the players change later the AI rewrites it from your text, keeping your facts (warm-ups, a pre-match gathering) and changing only who is named. Off by default. |
+| Player photo pages | Pick a player chip in a gallery and tap **All N photos of #10 →**: one page with every photo of her in public galleries, across every game, team and season, newest first, with a link parents can share (`/player/<link>`). Private, unlisted and expired galleries never appear. Settings -> Teams -> **Page** turns a page off or gives it a new link. Details under Automatic player tagging, step 10. |
 | Public / private | **Public** (listed on home page), **Unlisted** (anyone with the URL), **Protected** (password and/or share link), **Specific people** (only the invited email addresses, after single sign-on). |
 | Slideshow | Fullscreen lightbox with play/pause, 3-12 s interval, keyboard (space, arrows, F, Esc) and swipe. |
 | Resolutions, no quality loss | Downloads at configured long-edge sizes (`SIZES`) as **lossless PNG, lossless WebP or LZW TIFF**, or the **byte-identical original**. On-screen viewing uses WebP q88. |
@@ -60,7 +61,7 @@ The admin area has a menu on the left and the page in the middle (a scrolling st
 
 ### Photo pages and browser history
 
-Each photo has its own address, `/g/<gallery>/p/<id>`, which can be shared (protected galleries still ask for the password or link first). Opening the viewer adds one history entry; moving between photos or running the slideshow only replaces the address. The mouse Back button, Esc and the Close button return to the grid at the same scroll position, and Forward reopens the photo.
+Each photo has its own address, `/g/<gallery>/p/<id>`, which can be shared (protected galleries still ask for the password or link first). Opening the viewer adds one history entry; moving between photos or running the slideshow only replaces the address. The mouse Back button, Esc and the Close button return to the grid at the same scroll position, and Forward reopens the photo. A player photo page (`/player/<link>`) links each photo to `/g/<gallery>/p/<id>?player=<tag>`, which opens it in its gallery showing only that player.
 
 ### Visitor statistics
 
@@ -70,7 +71,7 @@ The visitor IP comes from `CF-Connecting-IP` when Cloudflare proxies the site, o
 
 ### Page titles
 
-Every page has its own browser tab title: the site name (Admin -> Site settings) on the home page, the gallery name on a gallery (gallery names must be unique), `<photo name> - <gallery name>` on a photo page, and descriptive titles for the password, closed, expired-link, not-found and admin pages.
+Every page has its own browser tab title: the site name (Admin -> Site settings) on the home page, the gallery name on a gallery (gallery names must be unique), `<photo name> - <gallery name>` on a photo page, `Photos of #10 - <site>` on a player photo page, and descriptive titles for the password, closed, expired-link, not-found and admin pages.
 
 ### Choosing photos, favorites and the mobile view
 
