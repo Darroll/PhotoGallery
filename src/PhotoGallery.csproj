@@ -4,7 +4,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>2.12.4</Version>
+    <Version>2.12.5</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
@@ -19,6 +19,8 @@
     <PackageReference Include="NetVips" Version="3.2.0" />
     <PackageReference Include="NetVips.Native" Version="8.18.7" />
     <PackageReference Include="QRCoder" Version="1.8.1" />
+    <!-- Pulled in by Microsoft.IdentityModel.Tokens (sign-in) at 10.0.2, which has a high-severity advisory (GHSA-jhxf-6qff-p2jg). Pinned to a fixed version until that package moves on. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
 
 </Project>

@@ -2,6 +2,11 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.12.5
+
+- **Security update:** a library used for single sign-on (Microsoft.Bcl.Cryptography, brought in by Microsoft.IdentityModel.Tokens) is pinned to 11.0.1, because the 10.0.2 it came with has a high-severity advisory (GHSA-jhxf-6qff-p2jg).
+- Behind a reverse proxy, the trusted networks now use .NET's current setting (`KnownIPNetworks`). Nothing changes in how it works; the build no longer warns about it.
+
 ## 2.12.4
 
 - **Galleries load less on a phone.** The admin pages are now a separate file (`admin.js`) that is only fetched when you open an admin page. A visitor's browser downloads about 145 KB of script instead of 400 KB. Nothing looks or works differently.
