@@ -30,7 +30,7 @@ public static class PlayerApi
     static object TeamOut(Team t, int galleries, IEnumerable<FoundNumber>? found = null) => new
     {
         t.Id, t.Name, t.Season, fullName = t.FullName, t.Colors, t.TagWithNames, galleries, t.CreatedAt,
-        logo = TeamLook.LogoUrl(t), mainColor = t.MainColor, secondColor = t.SecondColor, siteLook = t.SiteLook, scheduleUrl = t.ScheduleUrl,
+        logo = TeamLook.LogoUrl(t), mainColor = t.MainColor, secondColor = t.SecondColor, siteLook = t.SiteLook, scheduleUrl = t.ScheduleUrl, mailGroupId = t.MailGroupId,
         // numbers the AI read on players in this team's jerseys (not ones the admin said are not ours), most photos first
         found = found ?? [],
         kits = PlayerTags.Kits(t.Colors).Select(k => { var (shirt, number) = PlayerTags.SplitJersey(k.Description); return new { name = k.Name, description = k.Description, shirt, number }; }),
@@ -166,7 +166,7 @@ public static class PlayerApi
             var t = new Team();
             var err = await ApplyAsync(db, t, new TeamInput(string.IsNullOrWhiteSpace(input.Name) ? src.Name : input.Name, src.Colors, src.TagWithNames, roster, input.Season));
             if (err != null) return Results.BadRequest(err);
-            t.LogoFile = src.LogoFile; t.MainColor = src.MainColor; t.SecondColor = src.SecondColor; t.SiteLook = src.SiteLook;
+            t.LogoFile = src.LogoFile; t.MainColor = src.MainColor; t.SecondColor = src.SecondColor; t.SiteLook = src.SiteLook; t.MailGroupId = src.MailGroupId;
             await TeamLook.AdoptAsync(db, t);   // copied under another team's name: that team's look
             db.Teams.Add(t);
             await db.SaveChangesAsync();

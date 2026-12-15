@@ -37,6 +37,8 @@ public class Team
     public bool SiteLook { get; set; }
     /// <summary>Link to this season's game schedule (the league site, TeamSnap, a shared calendar), or empty. Shown on the season's galleries.</summary>
     public string ScheduleUrl { get; set; } = "";
+    /// <summary>The People group that is this season's parents' list: they get an email when one of its galleries is up (<see cref="ParentMail"/>). Null for none.</summary>
+    public int? MailGroupId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public List<Player> Players { get; set; } = new();
 }

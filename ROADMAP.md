@@ -102,7 +102,7 @@ Everything to do with comments, finished together. Steps 11 and 12 must never sh
 | # | Work | Effort | Complexity | Depends on |
 |---|---|---|---|---|
 | 16 | Share button: link, ready-to-send message, QR code, printable QR card | M | Low | none |
-| 17 | Invite by email, family groups in the invite flow, "new photos" email | L | High | 9, 16, Q6 |
+| 17 | [x] Invite by email, family groups in the invite flow, "new photos" email (built in 2.16.0) | L | High | 9, 16, Q6 |
 
 ### Group G: Easy setup and administration (about 8 to 9 days)
 
@@ -264,9 +264,9 @@ If time is short, the smallest set that delivers the vision is **#1, #4, #6, #7,
 
 ## 5. Sharing with family
 
-- [ ] **Invite by email** with a friendly message. (?) Q6. Note: if the invite link is personal and sent to one address, opening it can also count as verifying that address for comments.
-- [ ] **"New photos" email** per gallery to everyone invited. (Subscribers already get a daily or weekly digest since 1.7.0.)
-- [ ] **Family groups** shown by name in the invite flow (groups already exist).
+- [x] **Invite by email** with a friendly message (2.16.0): addresses and groups, an optional note, from the gallery's Email parents section.
+- [x] **"New photos" email** (2.16.0): each team season picks a group as its parents' list; it hears once when a gallery is up and at most daily about more photos. Every email has a stop link.
+- [x] **Family groups** shown by name in the invite flow.
 
 ## 6. Reliability, privacy and housekeeping
 
@@ -294,7 +294,7 @@ Answers go here as they are decided.
 - **Q2/Q3. Decided:** comments appear at once, from verified email addresses only; admin can monitor, remove, switch off per photo or gallery, and block people; every comment is logged with who, what, when, where.
 - **Q4.** Which install routes matter to you beyond Unraid?
 - **Q5. Decided:** links only.
-- **Q6.** Invites: personal links that need no account, or sign-in?
+- **Q6. Decided (2.16.0):** the emailed link opens the gallery with no account; a password gallery gets a revocable share link. Specific people galleries still need sign-in.
 - **Q7. Decided:** verification follows Keycloak (`email_verified`); commenting needs single sign-on.
 - **Q8. Decided:** the log is saved with the comment; the IP address is stored but never rendered.
 - **Q9. Decided:** External links use preview cards when available, else a plain row; the buttons under the title stay.

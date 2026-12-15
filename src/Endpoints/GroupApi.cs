@@ -87,6 +87,7 @@ public static class GroupApi
             if (group == null) return Results.NotFound();
             await db.GroupMembers.Where(m => m.GroupId == id).ExecuteDeleteAsync();
             await db.GalleryGroups.Where(x => x.GroupId == id).ExecuteDeleteAsync();
+            await db.Teams.Where(t => t.MailGroupId == id).ExecuteUpdateAsync(u => u.SetProperty(t => t.MailGroupId, (int?)null));   // no longer a team's parents' list
             db.PeopleGroups.Remove(group);
             await db.SaveChangesAsync();
             return Results.NoContent();

@@ -15,7 +15,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215201219_GameInfo";
+    public override string LastMigrationId => "20261215201851_ParentMail";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -479,6 +479,12 @@ partial class AppDbModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<DateTime?>("AnnouncedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("AnnouncedPhotos")
+                    .HasColumnType("INTEGER");
+
                 b.Property<bool?>("AutoTag")
                     .HasColumnType("INTEGER");
 
@@ -494,6 +500,9 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.Property<string>("Description")
                     .IsRequired()
                     .HasColumnType("TEXT");
+
+                b.Property<bool>("EmailParents")
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("EventDate")
                     .HasColumnType("TEXT");
@@ -658,6 +667,29 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("LicenseAcceptances");
+            });
+
+        modelBuilder.Entity("PhotoGallery.MailRecipient", b =>
+            {
+                b.Property<string>("Email")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("StoppedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Token")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Email");
+
+                b.HasIndex("Token")
+                    .IsUnique();
+
+                b.ToTable("MailRecipients");
             });
 
         modelBuilder.Entity("PhotoGallery.NumberSighting", b =>
@@ -1124,6 +1156,9 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.Property<string>("LogoFile")
                     .IsRequired()
                     .HasColumnType("TEXT");
+
+                b.Property<int?>("MailGroupId")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("MainColor")
                     .IsRequired()

@@ -237,6 +237,9 @@ public class MigrationTests : IDisposable
             db.Database.ExecuteSqlRaw($"ALTER TABLE \"Photos\" DROP COLUMN \"{c}\"");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Galleries\" DROP COLUMN \"Layout\"");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Galleries\" DROP COLUMN \"Game\"");
+        foreach (var c in new[] { "AnnouncedAt", "AnnouncedPhotos", "EmailParents" })
+            db.Database.ExecuteSqlRaw($"ALTER TABLE \"Galleries\" DROP COLUMN \"{c}\"");
+        db.Database.ExecuteSqlRaw("DROP TABLE \"MailRecipients\"");
     }
 
     [Fact]

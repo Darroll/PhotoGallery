@@ -2,6 +2,15 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.16.0
+
+- **Parents get an email when a game's photos are up.** On the Teams page, each season can pick a group from Groups as its **Parents' emails** list. When a gallery of that season is up (it has photos and none have arrived for 30 minutes, so a long import finishes first), everyone on the list gets one email with the link. Photos added later bring at most one "N more photos" email a day.
+- In a gallery's settings, the new **Email parents** section shows who will get it, when it was last sent, a switch to turn it off for that gallery, and **Email parents now** to send without waiting.
+- **Invite by email.** In the same section, type addresses or tick groups, add a note ("Great game on Saturday!"), and **Send invitations**: each person gets the gallery's link.
+- The link in these emails opens the gallery straight away. For a password gallery it is a share link named "Emailed to parents" (one per gallery, revoke it under Share links to close it). A *Specific people* gallery is only emailed to people invited to it, who sign in to open it.
+- Every email has a link to stop them; that address then gets no more parents' emails or invitations. The gallery's settings list who stopped.
+- Needs email set up (Settings, Email alerts) with the site address filled in. Galleries that existed before this update count as already announced, so picking a list later does not email parents about old games.
+
 ## 2.15.0
 
 - **Game details on a gallery.** In a gallery's General settings, **Game** takes who your team played, the score (your team's goals first) and a short note such as League or Cup final. Parents see "vs Lakeside United", a **Won 3–1** badge and the note under the title, on the gallery's card on the home page and in search, and on each player's photo page. Fill in the opponent before the game and add the score later; empty boxes show nothing.

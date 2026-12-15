@@ -1565,8 +1565,9 @@ async function playerPageSheet(p, t) {
 async function teamsPanel() {
   const box = h('div');
   const render = async () => {
-    const r = await api('/api/admin/teams');
+    const [r, gr] = await Promise.all([api('/api/admin/teams'), api('/api/admin/groups')]);
     if (!r.ok) { box.replaceChildren(h('p', { class: 'err', text: 'Could not load the teams.' })); return; }
+    const mailGroups = gr.ok ? gr.data : [];
     // every roster place of each name: players with the same name are the same girl (the server links them the same way),
     // so a roster row can say where else she plays, even while the name is being typed
     const placesOf = new Map();
@@ -1672,6 +1673,13 @@ async function teamsPanel() {
         h('div', { class: 'row' }, h('button', { text: '+ Add player', onclick: addRow })), foundChips);
       roster.read = () => [...rosterList.children].map(r => { const n = r.num.value.trim(), nm = r.pname.value.trim(); return n ? (nm ? `${n} ${nm}` : n) : ''; }).filter(Boolean).join('\n');
       const look = t ? null : teamLookEditor(null);
+      // the season's parents' list: a People group whose members get an email when one of its galleries is up. Saved at once.
+      const mailMsg = h('span', { class: 'muted', role: 'status' });
+      const mailSel = t ? h('select', { 'aria-label': 'Parents\' email list', onchange: async () => {
+        const res = await api(`/api/admin/teams/${t.id}/maillist`, { method: 'PUT', body: { groupId: mailSel.value ? Number(mailSel.value) : null } });
+        mailMsg.textContent = res.ok ? (res.data.groupId ? 'Saved. Its parents get an email when a gallery of this season is up.' : 'Saved. No emails.') : aiErr(res);
+      } }, h('option', { value: '', text: 'Nobody (no emails)', selected: !t.mailGroupId }),
+        mailGroups.map(g => h('option', { value: g.id, selected: t.mailGroupId === g.id, text: `${g.name} (${g.members} ${g.members === 1 ? 'person' : 'people'})` }))) : null;
       const save = h('button', { class: 'primary', text: t ? 'Save' : 'Add team', onclick: async () => {
         if (!check()) { msg.textContent = 'Fix the roster first.'; return; }
         const body = { name: name.value, season: season.value, colors: colors.read(), tagWithNames: names.checked, roster: roster.read(), scheduleUrl: schedule.value };
@@ -1694,6 +1702,9 @@ async function teamsPanel() {
         field('Roster', roster, 'One player per row: the jersey number (type it, or pick one the AI found in this team\'s photos), then a name if you like. Only these numbers are tagged. On the right you see the other teams a player with that name is on. Type a girl\'s name the same way on every roster she is on (#42 on one team, #11 on another, or a new season) so she is one player: a parent who follows her gets her photos from all of them. Two different girls with the same name need names that differ, such as Emma S. and Emma K. Names stay off the site unless names in tags is on.'),
         field('Schedule link', schedule, 'The address of this season\'s game schedule, such as the league site, TeamSnap or a shared calendar. Every gallery of this season gets a Season schedule button. Each season has its own.'),
         field('Names in tags', h('label', {}, names, ' Tag photos with the player\'s name ("Emma 10")'), 'Off keeps children\'s names off the site: tags use the team and number.'),
+        mailSel ? field('Parents\' emails', h('div', {}, h('div', { class: 'row' }, mailSel, mailMsg),
+          mailGroups.length ? null : h('p', { class: 'muted' }, 'Make a group of the parents\' email addresses first, in ', h('a', { href: '/admin/settings/groups', text: 'Groups' }), '. Then pick it here.')),
+          'Everyone in the group gets an email with the link when a gallery of this season is up, and at most one a day when more photos are added. Keep the addresses in Groups. A gallery can turn it off under Email parents.') : null,
         look ? field('Logo and colours', look, 'The team\'s logo and colours dress its galleries: the main colour for buttons and highlights, the second for the stripe under the header. Every season shares them.') : null);
       const actions = h('div', { class: 'row' }, save, del, msg);
       if (!t) return h('div', { class: 'group-card' }, h('b', { text: 'Add a team' }), body, actions);
@@ -1849,6 +1860,70 @@ async function presetSection(g, isDirty) {
     h('p', { class: 'muted', text: 'Saves this gallery\'s settings, as last saved, so a new gallery can start with them: who can open it and its password, invited groups, tags, location, downloads, RAW and curated only, likes and comments, watermark, the team and jersey, automatic player checks, parent suggestions and follow a player. The title, dates, game, cover, links and sections stay with this gallery. Manage presets in ' }, h('a', { href: '/admin/settings/presets', text: 'Gallery presets' }), '.'),
     h('div', { class: 'row' }, name, target, h('label', {}, makeDefault, ' New galleries start with this'), save), msg);
   return sec;
+}
+
+// Email parents: the team's parents' list hears when the gallery is up (and about more photos, at most daily), a send-now
+// button, and a personal invitation by email to anyone. Each part saves or sends at once, apart from the Save button.
+async function parentMailSection(g) {
+  const r = await api(`/api/admin/galleries/${g.id}/parentmail`);
+  if (!r.ok) return null;
+  const d = r.data;
+  const when = (iso) => new Date(iso + (/Z$/.test(iso) ? '' : 'Z')).toLocaleString();
+  const errText = (res) => typeof res.data === 'string' && res.data ? res.data : 'That did not work. Try again.';
+  if (!d.available) return section('Email parents', 'Not set up', false,
+    h('p', { class: 'muted' }, 'Set up email first in ', h('a', { href: '/admin/settings/email', text: 'Email alerts' }), ', including the site address, because every email links back here. Then the team\'s parents can get an email when this gallery is up, and you can invite people by email.'));
+
+  const msg = h('span', { class: 'muted', role: 'status' });
+  let listLine;
+  if (!d.team) listLine = 'Choose this gallery\'s team under Players first. Its parents\' list is set on the Teams page.';
+  else if (!d.group) listLine = `${d.team.name} has no parents' list yet. Pick a group for it on the Teams page.`;
+  else listLine = `${d.team.name} parents' list: ${d.group.name}, ${d.reachable} of ${d.listed} ${d.listed === 1 ? 'person' : 'people'} will get it`
+    + (d.stoppedOnList ? ` (${d.stoppedOnList} stopped these emails)` : '')
+    + (d.visibility === 3 && d.reachable < d.listed - d.stoppedOnList ? ', only those invited to this Specific people gallery' : '') + '.';
+  const auto = h('input', { type: 'checkbox', checked: !!d.emailParents, disabled: !d.group, onchange: async (e) => {
+    const res = await api(`/api/admin/galleries/${g.id}/parentmail`, { method: 'PUT', body: { emailParents: e.target.checked } });
+    msg.textContent = res.ok ? 'Saved.' : errText(res);
+  } });
+  const sentLine = d.announcedAt
+    ? `Last emailed ${when(d.announcedAt)}, with ${d.announcedPhotos} photo${d.announcedPhotos === 1 ? '' : 's'}.` + (d.photos > d.announcedPhotos ? ` ${d.photos - d.announcedPhotos} added since: they go out in the next email (at most one a day).` : '')
+    : `Not emailed yet. It goes out about ${d.settleMinutes} minutes after the last photo arrives, so a long import finishes first.`;
+  const sendNow = h('button', { text: 'Email parents now', disabled: !d.group || !d.photos || !d.reachable, onclick: async () => {
+    if (!confirm(`Email ${d.reachable} ${d.reachable === 1 ? 'parent' : 'parents'} now that ${d.announcedAt ? 'more photos are' : 'photos are'} up in "${g.title}"?`)) return;
+    const res = await api(`/api/admin/galleries/${g.id}/parentmail/send`, { method: 'POST' });
+    if (res.ok) { toast(`Emailing ${res.data.sent} ${res.data.sent === 1 ? 'person' : 'people'}.`); sendNow.disabled = true; } else msg.textContent = errText(res);
+  } });
+
+  // a personal invitation: typed addresses and whole groups, with a note
+  const invMsg = h('span', { class: 'muted', role: 'status' });
+  const invEmails = h('textarea', { rows: 3, placeholder: 'grandma@example.com, one per line', 'aria-label': 'Email addresses to invite' });
+  const invGroups = (g.allGroups || []).map(gr => ({ id: gr.id, box: h('input', { type: 'checkbox' }), name: gr.name, members: gr.members }));
+  const note = h('textarea', { rows: 3, maxlength: 1000, placeholder: 'A note at the top of the email (optional), such as: Great game on Saturday!', 'aria-label': 'Note' });
+  const invite = h('button', { class: 'primary', text: 'Send invitations', onclick: async () => {
+    const emails = invEmails.value.split(/[\s,;]+/).filter(Boolean), groupIds = invGroups.filter(x => x.box.checked).map(x => x.id);
+    if (!emails.length && !groupIds.length) { invMsg.textContent = 'Type an email address or tick a group.'; return; }
+    invite.disabled = true;
+    const res = await api(`/api/admin/galleries/${g.id}/invite`, { method: 'POST', body: { emails, groupIds, note: note.value } });
+    invite.disabled = false;
+    if (!res.ok) { invMsg.textContent = errText(res); return; }
+    invMsg.textContent = `Sending to ${res.data.sent} ${res.data.sent === 1 ? 'person' : 'people'}.` + (res.data.skipped ? ` ${res.data.skipped} skipped: they stopped these emails` + (d.visibility === 3 ? ' or are not invited to this gallery' : '') + '.' : '');
+    if (res.data.sent) { invEmails.value = ''; note.value = ''; invGroups.forEach(x => { x.box.checked = false; }); }
+  } });
+  const linkHint = d.visibility === 2 ? ' This gallery needs a password, so the emails carry a share link named "Emailed to parents" that opens it without one. Revoke it under Share links to close it.'
+    : d.visibility === 3 ? ' This is a Specific people gallery: only invited people get the email, and they sign in to open it.' : '';
+  return section('Email parents', d.group ? (d.emailParents ? 'On' : 'Off') : 'Invite by email', false,
+    h('div', { class: 'form1' },
+      field('When photos are up', h('div', {},
+        h('p', { text: listLine }),
+        h('label', {}, auto, ' Email the team\'s parents when this gallery is up, and when more photos are added'),
+        h('p', { class: 'muted', text: sentLine }),
+        h('div', { class: 'row' }, sendNow, msg)),
+        'One email with the link to each parent on the list. Later photos bring at most one more email a day. Every email has a link to stop them.' + linkHint),
+      field('Invite by email', h('div', {}, invEmails,
+        invGroups.length ? h('div', {}, invGroups.map(x => h('label', { class: 'group-pick' }, x.box, ` ${x.name} (${x.members})`))) : null,
+        note, h('div', { class: 'row' }, invite, invMsg)),
+        'Send this gallery\'s link to anyone: family, coaches, a new parent. They are not added to any list.'),
+      d.stopped.length ? field('Stopped', h('details', {}, h('summary', { text: `${d.stopped.length} ${d.stopped.length === 1 ? 'address has' : 'addresses have'} stopped these emails` }),
+        h('p', { class: 'muted', text: d.stopped.join(', ') })), 'They used the link in an email. Nothing more is sent to them, from any list or invite.') : null));
 }
 
 async function viewGallerySettings(app, id) {
@@ -2170,7 +2245,7 @@ async function viewGallerySettings(app, id) {
       h('a', { class: 'btn', href: '/admin/stats?gallery=' + g.id, text: 'Statistics' }),
       h('a', { class: 'btn', href: '/g/' + encodeURIComponent(g.slug), text: 'View gallery' })),
     h('p', { class: 'muted counts', text: countsLine(g) }),
-    general, access, downloads, wmUp, favSection, commentSection, playersSection, raw, await presetSection(g, () => dirty),
+    general, access, await parentMailSection(g), downloads, wmUp, favSection, commentSection, playersSection, raw, await presetSection(g, () => dirty),
     h('div', { class: 'savebar' }, saveBtn, status));
 }
 
