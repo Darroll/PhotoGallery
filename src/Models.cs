@@ -8,6 +8,9 @@ public enum Visibility { Public = 0, Unlisted = 1, Protected = 2, Restricted = 3
 /// <summary>Order of photos inside a gallery.</summary>
 public enum GallerySort { Taken = 0, Name = 1, Added = 2 }
 
+/// <summary>How a gallery's photos are laid out. Justified = rows of whole photos (the original look); Square = cropped squares; Masonry = columns of whole photos; Big = one photo per row on a phone, two side by side on a computer.</summary>
+public enum GalleryLayout { Justified = 0, Square = 1, Masonry = 2, Big = 3 }
+
 /// <summary>How a RAW file is matched to its processed image by file name.</summary>
 public enum RawMatch { SameFolder = 0, Anywhere = 1, Fuzzy = 2 }
 /// <summary>How the gallery cover photo is used: also one of the photos, only the cover, or the cover plus a banner at the top of the gallery page.</summary>
@@ -38,6 +41,7 @@ public class Gallery
     public string Sections { get; set; } = "[]";
     public GallerySort SortMode { get; set; } = GallerySort.Taken;
     public bool SortDesc { get; set; }
+    public GalleryLayout Layout { get; set; } = GalleryLayout.Justified;
     public DateTime? EventDate { get; set; }
     /// <summary>Last day of an event that spans several days (the weekend of a tournament). Null for a one-day event.</summary>
     public DateTime? EventEndDate { get; set; }

@@ -144,7 +144,7 @@ The main use is photos of a youth soccer team plus a link to the game film, shar
 After Group I, the rest of the comparison, roughly in this order (all new unless marked):
 
 - Expiry reminder email to visitors before a gallery auto-expires (S)
-- Layout choices per gallery: justified rows, masonry, square, spacing (M)
+- [x] Layout choices per gallery (built in 2.13.0): Rows (justified, the standard), Squares, Columns (masonry) or Big (one photo per row on a phone), in the gallery's General settings and carried by presets. Spacing stays with the theme
 - [x] Search by description (built in 2.7.0, released in 2.8.1): the AI describes each photo's scene, naming only our own tagged players, and rewrites it when the photo is retagged
 - Map of where photos were taken (already in Later / ideas)
 - Slideshow with background music (S to M)

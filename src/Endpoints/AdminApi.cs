@@ -19,7 +19,7 @@ public static class AdminApi
         string? Password, bool? AllowDownload, bool? AllowRaw, bool? AllowZip, bool? AllowGuestUpload, bool? AllowLikes, bool? ShowLikeCounts, bool? AllowComments, bool? AllowFeedback,
         bool? WatermarkView, bool? WatermarkDownload, RawMatch? RawMatchMode,
         bool? HideRawOnly, GallerySort? SortMode, bool? SortDesc, string? EventDate, string? Location,
-        string? AllowedSizes, string? AllowedFormats, string? ExpiresAt, List<LinkItem>? FootageLinks, List<SectionItem>? Sections, string? EventEndDate, CoverMode? CoverMode, string? PresetId = null, string? Season = null, GalleryTeamChoice? Team = null);
+        string? AllowedSizes, string? AllowedFormats, string? ExpiresAt, List<LinkItem>? FootageLinks, List<SectionItem>? Sections, string? EventEndDate, CoverMode? CoverMode, string? PresetId = null, string? Season = null, GalleryTeamChoice? Team = null, GalleryLayout? Layout = null);
     /// <summary>The team in a new gallery and the jersey it wore (a jersey set's name, or empty for any of them). Id null means no team.</summary>
     record GalleryTeamChoice(int? Id, string? Kit);
     record SectionItem(string? Folder, string? Title, List<LinkItem>? Links);
@@ -54,7 +54,7 @@ public static class AdminApi
         g.Id, g.Slug, g.Title, g.Description, g.Folder, g.Visibility,
         hasPassword = !string.IsNullOrEmpty(g.PasswordHash),
         g.AllowDownload, g.AllowRaw, g.AllowZip, g.AllowGuestUpload, g.AllowLikes, g.ShowLikeCounts, g.AllowComments, g.AllowFeedback, g.WatermarkView, g.WatermarkDownload,
-        rawMatchMode = g.RawMatchMode, hideRawOnly = g.HideRawOnly, sortMode = g.SortMode, sortDesc = g.SortDesc,
+        rawMatchMode = g.RawMatchMode, hideRawOnly = g.HideRawOnly, sortMode = g.SortMode, sortDesc = g.SortDesc, layout = g.Layout,
         eventDate = g.EventDate, eventEndDate = g.EventEndDate, coverMode = g.CoverMode, g.Location, season = g.Season, autoSeason = GalleryRules.DefaultSeason(g, seasons, teamSeason), seasonShown = GalleryRules.SeasonOf(g, seasons, teamSeason), teamId = g.TeamId, g.AllowedSizes, g.AllowedFormats, expiresAt = g.ExpiresAt,
         footageLinks = GalleryRules.Links(g).Select(l => new { l.Label, l.Url, category = GalleryRules.CategoryOf(l), button = GalleryRules.ButtonOf(l), l.Note }), cover = g.CoverPhotoId, count, pending, rawOnly,
         sections = GalleryRules.Sections(g).Select(s => new { s.Folder, s.Title, links = (s.Links ?? new()).Select(l => new { l.Label, l.Url, category = GalleryRules.CategoryOf(l), button = GalleryRules.ButtonOf(l), l.Note }) })
@@ -393,6 +393,7 @@ public static class AdminApi
             if (input.HideRawOnly != null) g.HideRawOnly = input.HideRawOnly.Value;
             if (input.SortMode != null) g.SortMode = input.SortMode.Value;
             if (input.SortDesc != null) g.SortDesc = input.SortDesc.Value;
+            if (input.Layout is { } lay && Enum.IsDefined(lay)) g.Layout = lay;
             if (input.Location != null) g.Location = input.Location.Trim();
             if (input.Season != null) g.Season = GalleryRules.CleanSeason(input.Season);
             async Task<List<GalleryRules.FootageLink>> ToLinks(IEnumerable<LinkItem>? links)

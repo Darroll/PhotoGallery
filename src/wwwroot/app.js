@@ -304,6 +304,9 @@ document.addEventListener('toggle', (e) => {
 
 // ---------- routing ----------
 let dirtyGuard = null; // set by pages with unsaved changes: returns true when it is OK to leave
+// Re-lays out a gallery in columns when the window is resized past a column-count change (set by the gallery page).
+let relayout = null;
+addEventListener('resize', () => { if (relayout) relayout(); });
 let galleryView = null; // slug of the gallery grid currently rendered, so photo URLs can open/close the viewer without re-rendering
 async function route(force = false) {
   dirtyGuard = null;
@@ -804,7 +807,31 @@ async function viewGallery(app, slug) {
   // A gallery split into sections (sub folders, e.g. the games of a tournament): each under its own heading, in the admin's order.
   const sections = G.sections || [];
   const secKey = (p) => (p.section || '').toLowerCase();
-  const grid = h('div', { class: sections.length ? 'sections' : 'grid' });
+  const grid = h('div', { class: sections.length ? 'sections' : 'photos' });
+  // The gallery's layout (chosen by the admin): rows (justified, the standard), squares, columns (masonry) or big.
+  const layout = ['square', 'masonry', 'big'].includes(G.layout) ? G.layout : 'justified';
+  const columnar = layout === 'masonry' || layout === 'big';
+  const colsFor = () => {
+    const w = app.clientWidth || innerWidth;
+    return layout === 'big' ? (w < 700 ? 1 : w < 1700 ? 2 : 3) : (w < 600 ? 2 : w < 1000 ? 3 : w < 1500 ? 4 : 5);
+  };
+  let shownCols = 0;
+  // Columns are filled in photo order, each photo going to the shortest column so far (heights are known from the
+  // photos' shapes), so reading across the top of the columns follows the gallery order.
+  const tileBox = (list, makeTile) => {
+    if (!columnar) return h('div', { class: 'grid' + (layout === 'square' ? ' layout-square' : '') }, list.map(makeTile));
+    const n = shownCols = colsFor();
+    const cols = Array.from({ length: n }, () => h('div', { class: 'm-col' }));
+    const heights = new Array(n).fill(0);
+    list.forEach((p, i) => {
+      let c = 0;
+      for (let k = 1; k < n; k++) if (heights[k] < heights[c] - 0.01) c = k;
+      heights[c] += (p.h || 2) / (p.w || 3);
+      cols[c].append(makeTile(p, i));
+    });
+    return h('div', { class: 'grid layout-' + layout }, cols);
+  };
+  relayout = columnar ? () => { if (!grid.isConnected) { relayout = null; return; } if (colsFor() !== shownCols) fill(); } : null;
   // one tab per section; only the open tab's photos are on the page (#s=<folder> in the address opens a tab directly)
   const secNav = sections.length > 1 ? h('div', { class: 'sec-nav', role: 'tablist', 'aria-label': 'Sections' }) : null;
   const wantedSec = (() => { const m = location.hash.match(/^#s=(.*)$/); try { return m ? decodeURIComponent(m[1]).toLowerCase() : null; } catch { return null; } })();
@@ -916,7 +943,9 @@ async function viewGallery(app, slug) {
       const item = h('div', { class: 'ph' + (p.approved ? '' : ' pending'), title: p.name, tabindex: 0,
         onclick: () => { if (selectMode) toggleSel(p); else openLightbox(i, false); },
         onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); if (selectMode) toggleSel(p); else openLightbox(i, false); } } },
-        h('img', { loading: 'lazy', src: photoUrl(p, 'thumb'), alt: p.altText || p.description || p.name }),
+        h('img', { loading: 'lazy', src: photoUrl(p, 'thumb'), alt: p.altText || p.description || p.name,
+          // big photos would look soft from the small thumbnail on a sharp phone screen, so let the browser pick the larger copy
+          ...(layout === 'big' ? { srcset: `${photoUrl(p, 'thumb')} 480w, ${photoUrl(p, 'mid')} 1280w`, sizes: '(max-width: 700px) 100vw, 50vw' } : {}) }),
         p.approved ? null : h('span', { class: 'badge', text: 'pending' }),
         p.rawOnly ? h('span', { class: 'badge', text: 'RAW' }) : null,
         selectMode ? check : null, heart);
@@ -926,7 +955,7 @@ async function viewGallery(app, slug) {
       return item;
     };
     const none = words.length ? `No photos match "${gq.value.trim()}"${player ? ` for ${player.label}` : ''}.` : !player ? 'Nothing to show.' : favOnly ? `None of your favorites are of ${player.label}.` : `No photos of ${player.label} here yet.`;
-    if (!sections.length) grid.replaceChildren(...(photos.length || (!player && !words.length) ? photos.map(makeTile) : [h('p', { class: 'muted', text: none })]));
+    if (!sections.length) grid.replaceChildren(photos.length || (!player && !words.length) ? tileBox(photos, makeTile) : h('p', { class: 'muted', text: none }));
     else {
       if (secNav) secNav.replaceChildren(...tabs.map(s => {
         const key = s.folder.toLowerCase(), on = key === activeSec;
@@ -939,7 +968,7 @@ async function viewGallery(app, slug) {
         const s = openSec;
         const hiddenRaw = curated.checked ? approved.filter(p => hideable(p) && secKey(p) === activeSec).length : 0;   // unedited RAW frames the Curated filter is hiding here
         const vids = (s.links || []).filter(l => l.videoId), others = (s.links || []).filter(l => !l.videoId);
-        const tilesEl = photos.length ? h('div', { class: 'grid' }, photos.map(makeTile))
+        const tilesEl = photos.length ? tileBox(photos, makeTile)
           : h('div', { class: 'panel' },
               h('p', { class: 'muted', text: hiddenRaw ? `This section has ${plural(hiddenRaw, 'unedited RAW frame')}, which the Curated filter hides until there is an edited copy.` : 'No photos here yet.' }),
               hiddenRaw ? h('button', { class: 'primary', text: `Show the ${hiddenRaw} RAW frames`, onclick: () => { curated.checked = false; fill(); } }) : null);

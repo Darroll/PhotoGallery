@@ -446,6 +446,7 @@ function presetSummary(p) {
   if (p.allowPlayerTags) bits.push('parents suggest players');
   bits.push(p.allowDownload ? (p.allowRaw ? 'downloads with RAW' : 'downloads') : 'no downloads');
   if (p.hideRawOnly) bits.push('curated only');
+  if (p.layout) bits.push((LAYOUTS.find(([v]) => v === p.layout) || [0, ''])[1].toLowerCase() + ' layout');
   if (p.hasPassword) bits.push('password');
   if (p.groups) bits.push(plural(p.groups, 'invited group'));
   if (p.allowComments) bits.push('comments');
@@ -454,6 +455,13 @@ function presetSummary(p) {
   if (p.location) bits.push(p.location);
   return 'Starts with: ' + bits.join(', ') + '.';
 }
+
+// The gallery layouts: [value, name, what it looks like]. Values match GalleryLayout in Models.cs.
+const LAYOUTS = [
+  [0, 'Rows', 'whole photos in even rows (standard)'],
+  [1, 'Squares', 'cropped to squares in a tidy grid, three across on a phone'],
+  [2, 'Columns', 'whole photos in columns, tall and wide mixed (masonry)'],
+  [3, 'Big', 'one large photo at a time on a phone, two across on a computer']];
 
 // Site settings: the saved presets, which one new galleries start with, rename and delete
 async function presetsPanel() {
@@ -1836,6 +1844,7 @@ async function viewGallerySettings(app, id) {
   const season = track(h('input', { type: 'text', value: g.season || '', maxlength: 40, placeholder: g.autoSeason ? 'Automatic: ' + g.autoSeason : 'Seasons are off on the home page' }));
   const sortMode = track(h('select', {}, [[0, 'Capture time'], [1, 'File name'], [2, 'Date added']].map(([v, t]) => h('option', { value: v, text: t, selected: v === g.sortMode }))));
   const sortDesc = track(h('input', { type: 'checkbox', checked: g.sortDesc }));
+  const layout = track(h('select', {}, LAYOUTS.map(([v, t, d]) => h('option', { value: v, text: `${t}: ${d}`, selected: v === (g.layout || 0) }))));
   const coverImg = h('img', { class: 'cover-prev', alt: '' });
   const setCover = (cid) => { coverImg.style.display = cid ? '' : 'none'; if (cid) coverImg.src = `/img/${cid}/thumb`; };
   setCover(g.cover);
@@ -1967,7 +1976,7 @@ async function viewGallerySettings(app, id) {
     } }), sectionMsg));
   const collectSections = () => rowsOf(sectionRows).map(r => r.get());
   const tagsInput = tagEditor(g.tags || [], touch);
-  const general = section('General', 'Name, date, order, cover', true,
+  const general = section('General', 'Name, date, order, layout, cover', true,
     h('div', { class: 'form1' },
       field('Title', title), field('URL name', slug, `Gallery address: /g/${g.slug}`), field('Description', desc),
       field('Event date', h('div', { class: 'row' }, eventDate, h('span', { class: 'muted', text: 'to' }), eventEnd), 'The first day, and the last day if the event lasts longer (a weekend, a week). Leave the last day empty for a one-day event. Search finds the gallery on any of its days.'),
@@ -1977,6 +1986,7 @@ async function viewGallerySettings(app, id) {
       field('Videos and links', footage, 'Paste YouTube links to show the recordings together on the gallery page (leave the title empty to use the video\'s own title). Preview images are re-checked on YouTube every 12 hours; use Refresh thumbnails and previews to update them now. Choose a category for each link: Video links show in a grid above the photos, External links show below the gallery. Tick Button under title to also show a link as a button beside the title. Only http and https links are kept, up to 30.'),
       field('Sections', sectionsBox, 'For a gallery that holds several events, such as the games of a tournament, keep each in its own folder inside the gallery folder. Press Find subfolders, give each section a heading, and add its YouTube link. Visitors then see each folder under its own heading, with its video above the photos and its own ZIP download. Photos outside any subfolder show last. Remove every section to go back to one grid.'),
       field('Photo order', h('div', { class: 'row' }, sortMode, h('label', {}, sortDesc, ' Reverse (newest / Z-A first)'))),
+      field('Layout', layout, 'How the photos are arranged on the gallery page. The photo viewer, slideshow and downloads are the same in every layout.'),
       field('Cover image', h('div', {}, h('div', { class: 'row' }, coverImg, coverBtn), pickerBox, h('div', { class: 'row' }, coverMode)), 'Choose any photo of the gallery. Use "Only the cover" for a logo or title picture that should not appear among the photos, in the slideshow, the counts or the ZIP downloads. Choosing a different cover puts the old one back among the photos.'),
       field('Library folder', folderSelect, 'Which library folder this gallery shows. Changing it rescans the gallery and resets the cover.'),
       field('Rescan', h('div', { class: 'row' }, h('button', { text: 'Rescan folder now', onclick: async () => {
@@ -2076,7 +2086,7 @@ async function viewGallerySettings(app, id) {
     if (folderPicked && folderSelect.value !== g.folder && !confirm(`Point this gallery at "${folderSelect.value}"? It will rescan, the cover resets, and hand-made RAW links are lost. Your files are not touched.`)) { status.textContent = 'Not saved: you kept the current folder. Put the folder back to save the rest.'; return; }
     const body = {
       folder: folderPicked ? folderSelect.value : g.folder, title: title.value, slug: slug.value, description: desc.value, location: location_.value, season: season.value,
-      eventDate: eventDate.value || '', eventEndDate: eventEnd.value || '', coverMode: Number(coverMode.value), sortMode: Number(sortMode.value), sortDesc: sortDesc.checked,
+      eventDate: eventDate.value || '', eventEndDate: eventEnd.value || '', coverMode: Number(coverMode.value), sortMode: Number(sortMode.value), sortDesc: sortDesc.checked, layout: Number(layout.value),
       visibility: Number(vis.value), expiresAt: expires.value ? new Date(expires.value).toISOString() : '',
       allowDownload: allowDl.checked, allowZip: allowZip.checked,
       allowedSizes: sizeBoxes.every(x => x.box.checked) ? '' : sizeBoxes.filter(x => x.box.checked).map(x => x.px).join(','),

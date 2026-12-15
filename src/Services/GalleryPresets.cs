@@ -31,6 +31,7 @@ public class GalleryPreset
     public RawMatch RawMatchMode { get; set; } = RawMatch.Anywhere;
     public bool HideRawOnly { get; set; } = true;
     public GallerySort SortMode { get; set; } = GallerySort.Taken;
+    public GalleryLayout Layout { get; set; } = GalleryLayout.Justified;
     public bool SortDesc { get; set; }
 
     public bool AllowGuestUpload { get; set; }
@@ -67,6 +68,7 @@ public class GalleryPreset
         if (!Enum.IsDefined(c.Visibility)) c.Visibility = Visibility.Protected;
         if (!Enum.IsDefined(c.RawMatchMode)) c.RawMatchMode = RawMatch.Anywhere;
         if (!Enum.IsDefined(c.SortMode)) c.SortMode = GallerySort.Taken;
+        if (!Enum.IsDefined(c.Layout)) c.Layout = GalleryLayout.Justified;
         if (c.TeamId == null) c.TeamKit = "";
         return c;
     }
@@ -101,7 +103,7 @@ public static class GalleryPresets
             Visibility = g.Visibility, PasswordHash = g.PasswordHash, GroupIds = groups, Tags = tags, Location = g.Location, Season = g.Season,
             AllowDownload = g.AllowDownload, AllowRaw = g.AllowRaw, AllowZip = g.AllowZip,
             AllowedSizes = g.AllowedSizes, AllowedFormats = g.AllowedFormats,
-            RawMatchMode = g.RawMatchMode, HideRawOnly = g.HideRawOnly, SortMode = g.SortMode, SortDesc = g.SortDesc,
+            RawMatchMode = g.RawMatchMode, HideRawOnly = g.HideRawOnly, SortMode = g.SortMode, SortDesc = g.SortDesc, Layout = g.Layout,
             AllowGuestUpload = g.AllowGuestUpload, AllowLikes = g.AllowLikes, ShowLikeCounts = g.ShowLikeCounts,
             AllowComments = g.AllowComments, AllowFeedback = g.AllowFeedback,
             WatermarkView = g.WatermarkView, WatermarkDownload = g.WatermarkDownload,
@@ -119,7 +121,7 @@ public static class GalleryPresets
         g.Season = p.Season;
         g.AllowDownload = p.AllowDownload; g.AllowRaw = p.AllowRaw; g.AllowZip = p.AllowZip;
         g.AllowedSizes = p.AllowedSizes; g.AllowedFormats = p.AllowedFormats;
-        g.RawMatchMode = p.RawMatchMode; g.HideRawOnly = p.HideRawOnly; g.SortMode = p.SortMode; g.SortDesc = p.SortDesc;
+        g.RawMatchMode = p.RawMatchMode; g.HideRawOnly = p.HideRawOnly; g.SortMode = p.SortMode; g.SortDesc = p.SortDesc; g.Layout = p.Layout;
         g.AllowGuestUpload = p.AllowGuestUpload; g.AllowLikes = p.AllowLikes; g.ShowLikeCounts = p.ShowLikeCounts;
         g.AllowComments = p.AllowComments; g.AllowFeedback = p.AllowFeedback;
         g.WatermarkView = p.WatermarkView; g.WatermarkDownload = p.WatermarkDownload;
@@ -147,7 +149,7 @@ public static class GalleryPresets
         p.Id, p.Name, p.FromGallery, p.CreatedAt, isDefault = p.Id == defaultId,
         p.Visibility, hasPassword = p.PasswordHash != null, groups = p.GroupIds.Count, p.Tags, p.Location, p.Season,
         p.AllowDownload, p.AllowRaw, p.AllowZip, p.HideRawOnly, p.AllowLikes, p.AllowComments, p.AllowFeedback, p.AllowGuestUpload,
-        p.WatermarkView, p.WatermarkDownload,
+        p.Layout, p.WatermarkView, p.WatermarkDownload,
         p.TeamId, team = p.TeamId is { } t ? teams.GetValueOrDefault(t) : null, p.TeamKit, p.AutoTag, p.AllowPlayerTags, p.FollowPlayers
     };
 }

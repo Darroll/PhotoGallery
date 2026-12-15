@@ -30,7 +30,7 @@ public class PresetTests(AppFactory app) : IClassFixture<AppFactory>
         Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/galleries/{gid}/autotag", new { autoTag = true })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/galleries/{gid}/follow", new { allow = false })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/galleries/{gid}/playertags", new { allow = true })).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/galleries/{gid}", new { visibility = 3, allowRaw = true, allowZip = false, hideRawOnly = false, allowComments = true, location = "Field 3", password = "kickoff" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/galleries/{gid}", new { visibility = 3, allowRaw = true, allowZip = false, hideRawOnly = false, allowComments = true, location = "Field 3", password = "kickoff", layout = 2 })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/galleries/{gid}/tags", new { names = new[] { "U12", "League" } })).StatusCode);
         var group = await (await admin.PostAsJsonAsync("/api/admin/groups", new { name = title + " parents", emails = new[] { "p@example.test" } })).ReadAsync();
         var groupId = group.GetProperty("id").GetInt32();
@@ -64,6 +64,7 @@ public class PresetTests(AppFactory app) : IClassFixture<AppFactory>
             Assert.True(g.AllowRaw);
             Assert.False(g.AllowZip);
             Assert.False(g.HideRawOnly);
+            Assert.Equal(GalleryLayout.Masonry, g.Layout);
             Assert.True(g.AllowComments);
             Assert.Equal("Field 3", g.Location);
             Assert.Equal(teamId, g.TeamId);
