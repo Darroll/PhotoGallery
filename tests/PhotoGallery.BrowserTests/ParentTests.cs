@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
@@ -40,6 +41,29 @@ public class ParentTests(LiveApp app) : IClassFixture<LiveApp>
         var shared = await page.EvaluateAsync<string[]>("window.__shared");
         Assert.Equal(new[] { "a.jpg", "c.jpg" }, shared.Order().ToArray());
         Assert.DoesNotContain("/admin.js", scripts);   // a parent's phone never downloads the admin pages
+        Assert.True(errors.Count == 0, string.Join("\n", errors));
+    }
+
+    [Theory]
+    [InlineData(1, ".grid.layout-square", 0)]
+    [InlineData(2, ".grid.layout-masonry", 2)]
+    [InlineData(3, ".grid.layout-big", 1)]
+    public async Task On_a_phone_the_gallery_shows_in_the_layout_the_photographer_chose(int layout, string grid, int columns)
+    {
+        var (slug, id, _) = await app.TeamGalleryAsync("Layout " + layout);
+        var admin = await app.AdminAsync();
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/galleries/{id}", new { layout })).StatusCode);
+        var errors = new List<string>();
+        var page = await app.PhoneAsync(errors);
+        await page.GotoAsync($"/g/{slug}");
+
+        await Assertions.Expect(page.Locator(grid + " .ph")).ToHaveCountAsync(4);
+        await Assertions.Expect(page.Locator(grid + " .m-col")).ToHaveCountAsync(columns);
+        var box = await page.Locator(".ph").First.BoundingBoxAsync();
+        if (layout == 1) Assert.InRange(box!.Width / box.Height, 0.98, 1.02);   // squares, three across
+        if (layout == 3) Assert.True(box!.Width > 350, $"a big photo fills the phone's width, was {box.Width}px");
+        await page.Locator(".ph").First.ClickAsync();   // the viewer opens the same way in every layout
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex("/p/\\d+$"), Wait);
         Assert.True(errors.Count == 0, string.Join("\n", errors));
     }
 
