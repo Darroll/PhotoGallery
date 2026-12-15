@@ -89,9 +89,9 @@ if (cfg.TrustProxy)
     builder.Services.Configure<ForwardedHeadersOptions>(o =>
     {
         o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-        o.KnownNetworks.Clear();
+        o.KnownIPNetworks.Clear();
         o.KnownProxies.Clear();
-        foreach (var (net, prefix) in cfg.TrustedNetworks) o.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(net, prefix));
+        foreach (var (net, prefix) in cfg.TrustedNetworks) o.KnownIPNetworks.Add(new System.Net.IPNetwork(net, prefix));
     });
 }
 
