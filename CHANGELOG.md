@@ -2,6 +2,13 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.14.0
+
+- **A photo page for each player.** In a gallery, pick a player's chip and tap **All 12 photos of #10 →**: one page with every photo of her in every game, on every team and season she plays (a girl typed by the same name on several rosters is one player), newest season first, with season chips when there are several. Parents share it with **Share this page** or **Copy link**; tapping a photo opens it in its gallery, showing only her photos, where Save and Download work as usual.
+- The page shows only what anyone could already see: approved photos in public galleries that have not expired. Password, *Specific people*, unlisted and expired galleries never appear, and teams she has photos on only in such galleries are not named. Her name shows only when her team puts names in tags; otherwise she is her numbers ("#42 and #11").
+- Its link is unguessable, and the same for all her rosters. On the Teams page, **Page** next to a saved player shows the link and how many photos it holds, and can **Turn page off** or give it a **New link** (the old one stops working).
+- A shared link previews her newest photo and "N photos from M games" in chat apps.
+
 ## 2.12.5
 
 - **Security update:** a library used for single sign-on (Microsoft.Bcl.Cryptography, brought in by Microsoft.IdentityModel.Tokens) is pinned to 11.0.1, because the 10.0.2 it came with has a high-severity advisory (GHSA-jhxf-6qff-p2jg).

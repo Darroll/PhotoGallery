@@ -10,6 +10,41 @@ public class ParentTests(LiveApp app) : IClassFixture<LiveApp>
     static readonly PageAssertionsToHaveURLOptions Wait = new() { Timeout = 10_000 };
 
     [Fact]
+    public async Task On_a_phone_a_parent_opens_all_her_photos_from_her_chip_and_shares_the_page()
+    {
+        var (slug, _, ids) = await app.TeamGalleryAsync("Photo page game", ("a.jpg", "10"), ("c.jpg", "10"), ("d.jpg", "10"), ("b.jpg", "7"));
+        var errors = new List<string>();
+        var page = await app.PhoneAsync(errors);
+        await page.GotoAsync($"/g/{slug}");
+        await page.Locator(".player-bar").GetByRole(AriaRole.Button, new() { Name = "#10", Exact = true }).ClickAsync();
+        var link = page.GetByRole(AriaRole.Link, new() { Name = "All 3 photos of #10 →" });
+        await Assertions.Expect(link).ToBeVisibleAsync();
+        await Shot(page, "gallery-chip");
+
+        await link.ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Photos of #10" })).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".pp-grid .like-ph")).ToHaveCountAsync(3);
+        await Assertions.Expect(page.GetByText("3 photos from 1 game")).ToBeVisibleAsync();
+        Assert.StartsWith("/player/", new Uri(page.Url).AbsolutePath);
+        await Shot(page, "player-page");
+
+        // a photo opens in its gallery's viewer, showing only her photos
+        await page.Locator(".pp-grid .like-ph").First.ClickAsync();
+        await page.WaitForURLAsync($"**/g/{slug}/p/{ids["a.jpg"]}**");
+        await Assertions.Expect(page.Locator("#lightbox")).ToBeVisibleAsync();
+        Assert.True(errors.Count == 0, string.Join("\n", errors));
+    }
+
+    /// <summary>Saves a screenshot when PG_SHOTS names a folder (for a review), otherwise does nothing.</summary>
+    static async Task Shot(IPage page, string name)
+    {
+        var dir = Environment.GetEnvironmentVariable("PG_SHOTS");
+        if (string.IsNullOrEmpty(dir)) return;
+        await page.WaitForTimeoutAsync(300);
+        await page.ScreenshotAsync(new() { Path = Path.Combine(dir, name + ".png"), FullPage = true });
+    }
+
+    [Fact]
     public async Task On_a_phone_a_parent_picks_her_player_and_saves_only_her_photos()
     {
         var (slug, _, _) = await app.TeamGalleryAsync("Saturday game", ("a.jpg", "10"), ("c.jpg", "10"), ("b.jpg", "7"));

@@ -791,3 +791,17 @@ header#top.team-stripe { border-bottom: 4px solid var(--team-2, var(--accent)); 
 .lb-player-tagged { display: inline-flex; align-items: center; gap: 2px; }
 .lb-player-tagged > .lb-player-no { border: 1px solid var(--line, #888); background: transparent; color: inherit; border-radius: 999px; min-width: 26px; min-height: 26px; padding: 0 6px; cursor: pointer; font-size: 14px; line-height: 1; }
 .lb-player-tagged > .lb-player-no:hover, .lb-player-tagged > .lb-player-no:focus-visible { background: #b3261e; border-color: #b3261e; color: #fff; }
+
+/* a player's photo page */
+.pp-head h1 { margin-bottom: 4px; }
+.pp-head p { margin: 4px 0; }
+.pp-actions { margin: 12px 0 4px; gap: 8px; flex-wrap: wrap; }
+.pp-note { font-size: 13px; }
+.pp-season-title { margin: 24px 0 8px; }
+.pp-game h3 { margin: 0; font-size: 18px; }
+.pp-when { margin: 2px 0 0; font-size: 14px; }
+.pp-open { white-space: nowrap; }
+@media (max-width: 600px) { .pp-grid { grid-template-columns: repeat(3, 1fr); gap: 3px; } .pp-actions button { flex: 1; } }
+.player-page { min-height: 40px; padding: 8px 14px; border-radius: 999px; font-size: 15px; display: inline-flex; align-items: center; text-decoration: none; }
+@media (max-width: 600px) { .player-page-slot:not(:empty), .player-page { width: 100%; justify-content: center; } }
+.roster-page { padding: 4px 10px; font-size: 13px; }

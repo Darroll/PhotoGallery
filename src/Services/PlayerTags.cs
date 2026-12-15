@@ -53,6 +53,13 @@ public class Player
     /// Following her follows every roster place she has. Null for a player without a name.
     /// </summary>
     public int? AthleteId { get; set; }
+    /// <summary>
+    /// Secret part of the address of her photo page (/player/&lt;token&gt;), made the first time a visitor asks for it. Every
+    /// roster place of the girl leads to the same page. Empty until then; a new link replaces it on all her places.
+    /// </summary>
+    public string PageToken { get; set; } = "";
+    /// <summary>The admin turned her photo page off. Set on all her roster places together; any one set hides the page.</summary>
+    public bool PageOff { get; set; }
 }
 
 /// <summary>A player as a person, across teams and seasons. Known by name only to the admin; parents see numbers unless the team uses names in tags.</summary>

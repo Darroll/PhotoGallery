@@ -1524,6 +1524,44 @@ function teamLookEditor(t, onSaved) {
   return el;
 }
 
+// A player's photo page from the Teams page: its link, how many photos it shows, turn it off, or give it a new link
+// (the old one stops working). The same page covers every roster she is on.
+async function playerPageSheet(p, t) {
+  closeSheet();
+  const body = h('div', {}, h('p', { class: 'muted', text: 'Loading…' }));
+  const sheet = h('div', { id: 'sheet', class: 'sheet-backdrop', onclick: (e) => { if (e.target.id === 'sheet') closeSheet(); } },
+    h('div', { class: 'sheet', role: 'dialog', 'aria-label': 'Photo page' },
+      h('div', { class: 'sheet-grab' }),
+      h('h3', { text: `Photo page of #${p.number}${p.name ? ' ' + p.name : ''} (${t.fullName || t.name})` }), body,
+      h('div', { class: 'row sheet-actions' }, h('button', { text: 'Close', onclick: closeSheet }))));
+  sheet._key = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); closeSheet(); } };
+  document.addEventListener('keydown', sheet._key, true);
+  document.body.append(sheet);
+  const load = async () => {
+    const r = await api(`/api/admin/players/${p.id}/page`);
+    if (!r.ok) { body.replaceChildren(h('p', { class: 'err', text: 'Could not load the page. Save the team first if you just added her.' })); return; }
+    const d = r.data;
+    const setOff = async (off) => { const x = await api(`/api/admin/players/${p.id}/page`, { method: 'PUT', body: { off } }); if (!x.ok) { toast(aiErr(x)); return; } toast(off ? 'Her page is off. The link shows "Page unavailable".' : 'Her page is on again.'); load(); };
+    const newLink = async () => {
+      if (!confirm('Give her page a new link? The old link stops working for everyone it was sent to.')) return;
+      const x = await api(`/api/admin/players/${p.id}/page/new-link`, { method: 'POST' });
+      if (!x.ok) { toast(aiErr(x)); return; }
+      toast('New link made. The old one no longer works.'); load();
+    };
+    const copy = async () => { try { await navigator.clipboard.writeText(d.url); toast('Copied the link'); } catch { prompt('Copy this', d.url); } };
+    body.replaceChildren(
+      h('p', { class: 'muted', text: 'Every photo of her in public galleries, on every team and season she is on, newest first. Anyone with the link can open it; parents find it on her player chip in a gallery. Password, people-only, unlisted and expired galleries never show.' }),
+      d.off ? h('p', { class: 'err', text: 'This page is off. Its link shows "Page unavailable" and galleries do not offer it.' })
+        : h('p', { text: d.count ? `Shows ${d.count} photo${d.count === 1 ? '' : 's'} from ${d.games} game${d.games === 1 ? '' : 's'}, as "${d.label}".` : 'No photos of her in public galleries yet, so galleries do not offer the page.' }),
+      d.url ? h('div', { class: 'row' }, h('input', { type: 'text', readonly: true, value: d.url, class: 'share-link', 'aria-label': 'Link' }), h('button', { class: 'primary', text: 'Copy link', onclick: copy })) : null,
+      h('div', { class: 'row' },
+        d.url ? h('a', { class: 'btn', href: d.path, target: '_blank', rel: 'noopener', text: 'Open' }) : null,
+        h('button', { text: d.off ? 'Turn page on' : 'Turn page off', onclick: () => setOff(!d.off) }),
+        d.off ? null : h('button', { text: 'New link…', onclick: newLink })));
+  };
+  load();
+}
+
 async function teamsPanel() {
   const box = h('div');
   const render = async () => {
@@ -1592,7 +1630,8 @@ async function teamsPanel() {
           check(); drawFound();
         });
         const row = h('div', { class: 'roster-row' }, num, pname,
-          h('button', { text: '×', class: 'kit-x', title: 'Remove this player', 'aria-label': 'Remove this player', onclick: () => { row.remove(); if (!rosterList.children.length) rosterList.append(rosterRow(null)); check(); } }), also);
+          h('button', { text: '×', class: 'kit-x', title: 'Remove this player', 'aria-label': 'Remove this player', onclick: () => { row.remove(); if (!rosterList.children.length) rosterList.append(rosterRow(null)); check(); } }),
+          p && p.id ? h('button', { text: 'Page', class: 'roster-page', title: 'Her photo page: every photo of her in public galleries, to share', onclick: () => playerPageSheet(p, t) }) : null, also);
         row.num = num; row.pname = pname; row.note = note;
         note();
         return row;
