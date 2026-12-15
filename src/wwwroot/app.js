@@ -343,6 +343,7 @@ async function route(force = false) {
   if (parts[0] === 'search') return viewSearch(app);
   if (parts[0] === 'likes') return viewLikes(app);
   if (parts[0] === 'players') return viewMyPlayers(app);
+  if (parts[0] === 'player' && parts[1]) return viewPlayerPage(app, decodeURIComponent(parts[1]));
   if (parts[0] === 'expired') document.title = 'Link unavailable - ' + site.title;
   if (parts[0] === 'expired') return app.append(h('div', { class: 'center' }, h('h1', { text: 'Link unavailable' }), h('p', { class: 'sub', text: 'This share link has expired or was revoked.' })));
   return viewHome(app);
@@ -356,7 +357,7 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest && e.target.closest('a[href]');
   if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank' || a.hasAttribute('download')) return;
   const href = a.getAttribute('href');
-  if (href === '/' || /^\/(g|admin|expired|license|privacy|search|likes)(\/|$)/.test(href)) {
+  if (href === '/' || /^\/(g|admin|expired|license|privacy|search|likes|player)(\/|$)/.test(href)) {
     e.preventDefault();
     if (dirtyGuard && !dirtyGuard()) return;
     go(href);
@@ -445,6 +446,75 @@ async function viewMyPlayers(app) {
     draw();
     app.append(h('section', { class: 'likes-group' }, h('h2', { text: t.name }), grid));
   }
+}
+
+// ---------- a player's photo page ----------
+// Every photo of one girl in the site's public galleries, all her games and seasons, newest first. Anyone with the link can
+// open it, so a parent can send it to grandparents. Tapping a photo opens it in its gallery, filtered to her.
+const playerPages = new Map();   // gallery slug + tag -> her page link (or null), so the chip asks once
+function playerPageLink(c) {
+  const key = G.slug + '|' + c.tag.toLowerCase();
+  const slot = h('span', { class: 'player-page-slot' });
+  const draw = (d) => slot.replaceChildren(...(d ? [h('a', { class: 'btn player-page', href: d.path, title: `Every photo of ${c.label} in every game, to see or share`, text: `All ${d.count} photos of ${c.label} →` })] : []));
+  if (playerPages.has(key)) draw(playerPages.get(key));
+  else api(`/api/g/${encodeURIComponent(G.slug)}/player-page?tag=${encodeURIComponent(c.tag)}`).then(r => { playerPages.set(key, r.ok ? r.data : null); draw(playerPages.get(key)); });
+  return slot;
+}
+
+async function viewPlayerPage(app, token) {
+  const r = await api('/api/player/' + encodeURIComponent(token));
+  if (!r.ok) {
+    document.title = 'Page unavailable - ' + site.title;
+    return app.append(h('div', { class: 'center' }, h('h1', { text: 'Page unavailable' }),
+      h('p', { class: 'sub', text: r.status === 404 ? 'This player page was turned off, or its link was changed. Ask for a new link.' : 'Could not load this page. Check your connection and try again.' }),
+      h('p', {}, h('a', { class: 'btn', href: '/', text: 'See all galleries' }))));
+  }
+  const d = r.data;
+  setTeamLook(d.team);
+  document.title = `Photos of ${d.label} - ${site.title}`;
+  const copy = async () => { try { await navigator.clipboard.writeText(d.url); toast('Copied the link'); } catch { prompt('Copy this', d.url); } };
+  const share = async () => {
+    if (navigator.share) { try { await navigator.share({ title: `Photos of ${d.label}`, text: `Photos of ${d.label}`, url: d.url }); } catch { } }
+    else copy();
+  };
+  const places = d.places.map(p => [`#${p.number}`, p.team, p.season ? `(${p.season})` : ''].filter(Boolean).join(' ')).join(' · ');
+  const games = d.seasons.reduce((n, s) => n + s.games.length, 0);
+  app.append(h('div', { class: 'pp-head' },
+    h('h1', { text: `Photos of ${d.label}` }),
+    places ? h('p', { class: 'muted pp-places', text: places }) : null,
+    h('p', { class: 'muted', text: d.count ? `${plural(d.count, 'photo')} from ${plural(games, 'game')}` : 'No photos yet.' }),
+    h('div', { class: 'row pp-actions' },
+      h('button', { class: 'primary', text: navigator.share ? 'Share this page' : 'Copy link', onclick: share }),
+      navigator.share ? h('button', { text: 'Copy link', onclick: copy }) : null),
+    h('p', { class: 'muted pp-note', text: 'Anyone with this link can see these photos. Tap a game to save or download its photos.' })));
+  if (!d.count) return;
+
+  // season chips when there is more than one season; picking one shows only that season
+  const body = h('div');
+  let only = null;
+  const seasonBar = d.seasons.length > 1 ? h('div', { class: 'player-bar', role: 'group', 'aria-label': 'Show one season' }) : null;
+  const drawBar = () => seasonBar && seasonBar.replaceChildren(
+    h('button', { class: 'player-chip' + (only == null ? ' on' : ''), 'aria-pressed': only == null ? 'true' : 'false', text: 'All seasons', onclick: () => { only = null; draw(); } }),
+    ...d.seasons.map(s => h('button', { class: 'player-chip' + (only === s.season ? ' on' : ''), 'aria-pressed': only === s.season ? 'true' : 'false',
+      text: `${s.season || 'Other'} (${s.count})`, onclick: () => { only = only === s.season ? null : s.season; draw(); } })));
+  const draw = () => {
+    drawBar();
+    body.replaceChildren(...d.seasons.filter(s => only == null || s.season === only).map(s => h('section', { class: 'pp-season' },
+      d.seasons.length > 1 || s.season ? h('h2', { class: 'pp-season-title', text: s.season || 'Other games' }) : null,
+      ...s.games.map(g => {
+        const base = `/g/${encodeURIComponent(g.slug)}`, q = '?player=' + encodeURIComponent(g.player);
+        return h('section', { class: 'likes-group pp-game' },
+          h('div', { class: 'row likes-head' },
+            h('h3', {}, h('a', { href: base + q, text: g.title })), h('span', { class: 'grow' }),
+            h('a', { class: 'btn pp-open', href: base + q, title: `Open ${g.title} showing only ${d.label}, to save or download`, text: `${plural(g.photos.length, 'photo')} →` })),
+          eventLine(g) ? h('p', { class: 'muted pp-when', text: eventLine(g) + (d.places.length > 1 ? ` · #${g.number} ${g.team}` : '') }) : null,
+          h('div', { class: 'likes-grid pp-grid' }, g.photos.map(p =>
+            h('a', { class: 'like-ph', href: `${base}/p/${p.id}${q}`, title: p.name },
+              h('img', { src: `/img/${p.id}/thumb`, alt: p.name, loading: 'lazy' })))));
+      }))));
+  };
+  draw();
+  app.append(seasonBar, body);
 }
 
 function renderHeader() {
@@ -788,6 +858,7 @@ async function viewGallery(app, slug) {
         return el;
       }),
       player ? followButton(player, renderPlayers) : null,
+      player ? playerPageLink(player) : null,
       player && G.allowDownload && G.allowZip && n ? h('button', { class: 'primary player-dl',
         text: phoneSaveSupported() ? `Save all ${n} photos of ${player.label}` : `Download all ${n} photos of ${player.label}`,
         onclick: () => phoneSaveSupported()

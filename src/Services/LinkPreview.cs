@@ -45,6 +45,18 @@ public static class LinkPreview
             }
         }
 
+        // a player's photo page previews her newest photo; it shows only public galleries, so nothing private is named
+        if (parts.Length == 2 && parts[0] == "player" && await PlayerPages.ByTokenAsync(db, Uri.UnescapeDataString(parts[1])) is { } player)
+        {
+            var page = await PlayerPages.BuildAsync(db, settings, player.Id);
+            if (page.Count > 0)
+            {
+                title = $"Photos of {page.Label} · {site}";
+                description = $"{page.Count} photo{(page.Count == 1 ? "" : "s")} from {page.Games.Count} game{(page.Games.Count == 1 ? "" : "s")}";
+                image = $"{baseUrl}/img/{page.Games[0].Photos[^1].Id}/view";
+            }
+        }
+
         var url = baseUrl + path;
         var tags = new List<string?>
         {

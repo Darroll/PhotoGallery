@@ -277,6 +277,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<Photo>().HasOne(p => p.Gallery).WithMany(g => g.Photos).HasForeignKey(p => p.GalleryId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Player>().HasOne(p => p.Team).WithMany(t => t.Players).HasForeignKey(p => p.TeamId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Player>().HasIndex(p => new { p.TeamId, p.Number }).IsUnique();
+        b.Entity<Player>().HasIndex(p => p.PageToken);
         b.Entity<Player>().HasOne<Athlete>().WithMany().HasForeignKey(p => p.AthleteId).OnDelete(DeleteBehavior.SetNull);
         b.Entity<Athlete>().Property(a => a.Name).UseCollation("NOCASE");
         b.Entity<Athlete>().HasIndex(a => a.Name).IsUnique();

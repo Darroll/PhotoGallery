@@ -145,6 +145,7 @@ After Group I, the rest of the comparison, roughly in this order (all new unless
 
 - Expiry reminder email to visitors before a gallery auto-expires (S)
 - [x] Layout choices per gallery (built in 2.13.0): Rows (justified, the standard), Squares, Columns (masonry) or Big (one photo per row on a phone), in the gallery's General settings and carried by presets. Spacing stays with the theme
+- [x] Per-player photo page (built in 2.14.0): every photo of one girl in public galleries, across her games, teams and seasons, from her chip in a gallery, with a shareable unguessable link the admin can turn off or replace
 - [x] Search by description (built in 2.7.0, released in 2.8.1): the AI describes each photo's scene, naming only our own tagged players, and rewrites it when the photo is retagged
 - Map of where photos were taken (already in Later / ideas)
 - Slideshow with background music (S to M)
