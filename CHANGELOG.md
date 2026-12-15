@@ -25,6 +25,11 @@ Newest first. "Needs attention" marks anything an existing user must do when upd
 - Its link is unguessable, and the same for all her rosters. On the Teams page, **Page** next to a saved player shows the link and how many photos it holds, and can **Turn page off** or give it a **New link** (the old one stops working).
 - A shared link previews her newest photo and "N photos from M games" in chat apps.
 
+## 2.13.0
+
+- **Layout choices per gallery.** In a gallery's General settings (and in presets), pick **Rows** (whole photos in even rows, the standard), **Squares** (cropped squares, three across on a phone), **Columns** (masonry of whole photos, filled in gallery order) or **Big** (one photo per row on a phone, two across on a computer, using the 1280px copy so it stays sharp). Spacing stays with the theme.
+- Includes 2.12.5.
+
 ## 2.12.5
 
 - **Security update:** a library used for single sign-on (Microsoft.Bcl.Cryptography, brought in by Microsoft.IdentityModel.Tokens) is pinned to 11.0.1, because the 10.0.2 it came with has a high-severity advisory (GHSA-jhxf-6qff-p2jg).

@@ -2976,7 +2976,7 @@ async function viewComments(app) {
   draw();
 }
 
-const kindLabels = { view_gallery: 'Viewed gallery', view_photo: 'Viewed photo', download: 'Downloaded', zip: 'Downloaded ZIP', favorite: 'Favorited a photo', unlock_ok: 'Unlocked (password)', unlock_fail: 'Wrong password', share_open: 'Opened share link', share_invalid: 'Bad/expired link', upload: 'Uploaded' };
+const kindLabels = { view_gallery: 'Viewed gallery', view_photo: 'Viewed photo', download: 'Downloaded', zip: 'Downloaded ZIP', favorite: 'Favorited a photo', unlock_ok: 'Unlocked (password)', unlock_fail: 'Wrong password', share_open: 'Opened share link', share_invalid: 'Bad/expired link', upload: 'Uploaded', view_player_page: 'Opened a player photo page' };
 
 async function viewStats(app) {
   document.title = 'Statistics - ' + site.title;
