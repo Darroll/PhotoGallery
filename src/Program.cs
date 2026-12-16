@@ -209,6 +209,7 @@ FollowApi.Map(app);
 PlayerPageApi.Map(app);
 PresetApi.Map(app);
 GroupApi.Map(app);
+ParentMailApi.Map(app);
 
 app.Run();
 

@@ -2215,6 +2215,10 @@ function loadAdmin() {
   if (new URLSearchParams(location.search).get('signin') === 'failed') { signinFailed = true; history.replaceState(null, '', location.pathname); }
   const qp = new URLSearchParams(location.search);
   if (qp.has('unfollowed')) toast('You no longer follow that player. No more emails about them.');
+  if (qp.has('mailstopped')) {
+    toast(qp.get('mailstopped') === '1' ? 'Done. You will not get any more emails about new photos or invitations from this site.' : 'That link is not valid.');
+    history.replaceState(null, '', location.pathname);
+  }
   if (qp.has('subscribed') || qp.has('unsubscribed')) {
     toast(qp.has('unsubscribed') ? 'You have been unsubscribed.' : qp.get('subscribed') === '1' ? 'Subscribed. You will get emails about new galleries and photos.' : 'That link is not valid.');
     history.replaceState(null, '', location.pathname);

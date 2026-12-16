@@ -86,6 +86,12 @@ public class Gallery
     public bool AllowPlayerTags { get; set; }
     /// <summary>New photos of a player here are emailed to the player's followers: true or false here, or null to follow the site-wide setting (<see cref="FollowSettings.Enabled"/>).</summary>
     public bool? FollowPlayers { get; set; }
+    /// <summary>Email the team's parents' list when this gallery is up, and when more photos are added (see <see cref="ParentMail"/>). Needs a team with a list.</summary>
+    public bool EmailParents { get; set; } = true;
+    /// <summary>When the team's parents were last emailed about this gallery, or null if never.</summary>
+    public DateTime? AnnouncedAt { get; set; }
+    /// <summary>How many photos the gallery had at that email, so a later email counts only the new ones.</summary>
+    public int AnnouncedPhotos { get; set; }
     public List<Photo> Photos { get; set; } = new();
     public List<ShareLink> Links { get; set; } = new();
 }
@@ -244,6 +250,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<NumberSighting> NumberSightings => Set<NumberSighting>();
     public DbSet<PlayerFollow> PlayerFollows => Set<PlayerFollow>();
     public DbSet<Athlete> Athletes => Set<Athlete>();
+    public DbSet<MailRecipient> MailRecipients => Set<MailRecipient>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -294,6 +301,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<PlayerFollow>().HasOne<Player>().WithMany().HasForeignKey(f => f.PlayerId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<PlayerFollow>().HasIndex(f => new { f.Sub, f.PlayerId }).IsUnique();
         b.Entity<PlayerFollow>().HasIndex(f => f.Token).IsUnique();
+        b.Entity<MailRecipient>().HasKey(r => r.Email);
+        b.Entity<MailRecipient>().HasIndex(r => r.Token).IsUnique();
         b.Entity<ShareLink>().HasOne(l => l.Gallery).WithMany(g => g.Links).HasForeignKey(l => l.GalleryId).OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -85,10 +85,14 @@ All of these are under **Admin -> Settings** and can wait:
 | Let people sign in, comment, get invited | Sign-in (SSO); needs Keycloak or another OpenID Connect provider |
 | A copy of your database on another disk | `BACKUP_COPY_DIR` on the container, and Statistics -> Database backups |
 | Automatic captions | `CAPTION_URL` pointing at an Ollama server |
+| Tag your players automatically, a player filter for parents | Automatic tagging (pick an AI), then Teams (roster and jerseys), then each gallery's Players section |
+| Game result and the season's schedule on a gallery | Each gallery's General settings (Game), Teams (Schedule link) |
+| Email parents when a game's photos are up | Groups (the parents' addresses), then Teams (Parents' emails); needs Email alerts with the site address |
+| Start every gallery with the same settings | Gallery presets (Save as preset at the bottom of a gallery's settings) |
 
 ## Updating
 
-In the Docker tab press **Check for updates**, then **apply update**. Your data lives in the app data folder and is kept. The database is backed up and upgraded automatically at start. Read the [changelog](../CHANGELOG.md) first for anything that needs your attention.
+In the Docker tab press **Check for updates**, then **apply update**. If no update shows up (for example when the image comes from a registry on your own network, which Unraid often cannot check), switch the Docker tab to **Advanced View** (top right), click the PhotoGallery icon and choose **Force Update**, or choose **Edit** and press **Apply** without changing anything. Both pull the image again and restart the container. The version at the bottom right of every page shows which build is running. Your data lives in the app data folder and is kept. The database is backed up and upgraded automatically at start. Read the [changelog](../CHANGELOG.md) first for anything that needs your attention.
 
 ## Removing it
 

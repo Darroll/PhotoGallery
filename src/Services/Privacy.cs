@@ -100,6 +100,7 @@ public static class Privacy
         foreach (var s in await db.Subscribers.AsNoTracking().Select(s => s.Email).ToListAsync()) Add(s, "", "subscriber");
         foreach (var f in await db.PlayerFollows.AsNoTracking().Select(f => f.Email).Distinct().ToListAsync()) Add(f, "", "follows a player");
         foreach (var m in await db.GroupMembers.AsNoTracking().Select(m => m.Email).Distinct().ToListAsync()) Add(m, "", "group");
+        foreach (var m in await db.MailRecipients.AsNoTracking().Select(m => m.Email).ToListAsync()) Add(m, "", "parents' emails");
         foreach (var g in await db.Galleries.AsNoTracking().Where(g => g.AllowedEmails != "").Select(g => g.AllowedEmails).ToListAsync())
             foreach (var e in GalleryPeople.Parse(g)) Add(e, "", "invited");
         return found.OrderBy(x => x.Key).Take(30).Select(x => (object)new { email = x.Key, name = x.Value.Name, where = x.Value.Where.OrderBy(w => w).ToArray() }).ToList();
@@ -131,6 +132,7 @@ public static class Privacy
                 .Select(f => new { gallery = G(f.GalleryId), photo = P(f.PhotoId), f.CreatedAt, f.Ip }).ToList(),
             ["captionSuggestions"] = await db.CaptionEdits.AsNoTracking().Where(c => p.Subs.Contains(c.Sub)).Select(c => new { c.Field, c.Proposed, c.Status, c.CreatedAt, c.Name }).ToListAsync(),
             ["licenseAcceptances"] = await db.LicenseAcceptances.AsNoTracking().Where(a => p.Subs.Contains(a.Sub)).Select(a => new { a.Name, a.Version, a.AcceptedAt }).ToListAsync(),
+            ["parentEmails"] = await db.MailRecipients.AsNoTracking().Where(r => r.Email == email).Select(r => new { r.Email, firstEmailed = r.CreatedAt, stopped = r.StoppedAt }).ToListAsync(),
             ["subscription"] = await db.Subscribers.AsNoTracking().Where(s => s.Email.ToLower() == email).Select(s => new { s.Email, s.CreatedAt, s.ConfirmedAt, s.Unsubscribed }).ToListAsync(),
             ["playerFollows"] = await (from f in db.PlayerFollows.AsNoTracking() where f.Email.ToLower() == email || p.Subs.Contains(f.Sub)
                                        join pl in db.Players on f.PlayerId equals pl.Id join t in db.Teams on pl.TeamId equals t.Id
@@ -177,6 +179,8 @@ public static class Privacy
         var sentKeys = p.Subs.Select(s => "follow-sent:" + s).ToList();
         await db.AlertStates.Where(a => sentKeys.Contains(a.Key)).ExecuteDeleteAsync();
         other += await db.GroupMembers.Where(m => m.Email.ToLower() == email).ExecuteDeleteAsync();
+        // a "stop these emails" stays, so the address is never emailed again; otherwise the record goes
+        other += await db.MailRecipients.Where(r => r.Email == email && r.StoppedAt == null).ExecuteDeleteAsync();
         other += await db.EmailOutbox.Where(m => m.ToAddr.ToLower() == email).ExecuteDeleteAsync();
         if (removeBlock) other += await db.CommentBlocks.Where(b => b.Email.ToLower() == email || p.Subs.Contains(b.Sub)).ExecuteDeleteAsync();
         var blockKept = !removeBlock && await db.CommentBlocks.AnyAsync(b => b.Email.ToLower() == email || p.Subs.Contains(b.Sub));

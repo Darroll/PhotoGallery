@@ -68,6 +68,11 @@ To stop the check, clear the address.
 
 Open **Settings -> Email alerts** and press **Send test email**; it explains the failure in plain words. Gmail needs an app password, and only STARTTLS on port 587 is supported (not 465).
 
+Parents' emails, follow-a-player emails and subscriber digests also need the **site address** filled in on that page, because every one of them links back to the site. Other things to check:
+
+- **A parent got no "photos are up" email.** In the gallery's settings, **Email parents** says who will get it and when it was last sent. The gallery's team season must have a parents' list (Teams page), the gallery's switch must be on, and the email goes out about 30 minutes after the last photo arrived. Use **Email parents now** to send at once. A parent who used the stop link in an earlier email is listed under **Stopped** and gets nothing more; for a *Specific people* gallery only invited people are emailed.
+- **The Overview page shows failed email.** The mail server refused or could not be reached; messages are retried for several hours, then given up. Fix the settings and send a test email.
+
 ## Sign-in (SSO) fails
 
 Follow **Settings -> Sign-in (SSO)**: its connection check and **test sign-in** button name the problem. The redirect address registered in the provider must exactly match the address in your browser, including `https://`. See the [README](../README.md#single-sign-on) for more.
