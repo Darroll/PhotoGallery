@@ -46,6 +46,8 @@ public class Gallery
     /// <summary>Last day of an event that spans several days (the weekend of a tournament). Null for a one-day event.</summary>
     public DateTime? EventEndDate { get; set; }
     public string Location { get; set; } = "";
+    /// <summary>The game these photos are of, as JSON (<see cref="GalleryRules.GameInfo"/>): opponent, score, note. Empty for none. A tournament's games go on its sections instead.</summary>
+    public string Game { get; set; } = "";
     /// <summary>The season the gallery is listed under on the home page ("Fall 2026"). Empty means worked out from the event date (see <see cref="GalleryRules.SeasonOf"/>).</summary>
     public string Season { get; set; } = "";
     /// <summary>Comma separated long-edge sizes offered for download; empty = all configured sizes.</summary>

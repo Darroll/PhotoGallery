@@ -107,19 +107,19 @@ public static class SearchApi
             DateTime? lastDay = end?.AddDays(-1);
             var matchedGalleries = !withGalleries || (!anyText && !dated) ? new List<object>() : galleries
                 .Where(g => GalleryRules.EventOverlaps(g, start, lastDay) && (!anyText
-                    || (term.Length > 0 && (Hit(g.Title) || Hit(g.Description) || TagsOf(galleryTags, g.Id).Any(x => Hit(x))))
+                    || (term.Length > 0 && (Hit(g.Title) || Hit(g.Description) || (GalleryRules.GameOf(g)?.Opponent is { } go && Hit(go)) || TagsOf(galleryTags, g.Id).Any(x => Hit(x))))
                     || (place.Length > 0 && (g.Location.Contains(place, StringComparison.OrdinalIgnoreCase) || GalleryRules.MonthsSpanned(g).Any(m => m.Contains(place, StringComparison.OrdinalIgnoreCase))))
                     || (tagName.Length > 0 && TagsOf(galleryTags, g.Id).Any(x => x.Equals(tagName, StringComparison.OrdinalIgnoreCase)))))
-                .Take(12).Select(g => (object)new { g.Id, g.Slug, g.Title, location = g.Location, eventDate = g.EventDate, eventEndDate = g.EventEndDate, cover = g.CoverPhotoId, tags = TagsOf(galleryTags, g.Id) }).ToList();
+                .Take(12).Select(g => (object)new { g.Id, g.Slug, g.Title, location = g.Location, eventDate = g.EventDate, eventEndDate = g.EventEndDate, cover = g.CoverPhotoId, tags = TagsOf(galleryTags, g.Id), game = GalleryRules.GameOut(GalleryRules.GameOf(g)) }).ToList();
 
             // A section (one game of a tournament, say) is found by its own title and opens straight on its tab; its picture is its first photo.
             var matchedSections = !withGalleries || term.Length == 0 ? new List<object>() : galleries
                 .Where(g => GalleryRules.EventOverlaps(g, start, lastDay)
                     && (place.Length == 0 || g.Location.Contains(place, StringComparison.OrdinalIgnoreCase) || GalleryRules.MonthsSpanned(g).Any(m => m.Contains(place, StringComparison.OrdinalIgnoreCase)))
                     && (tagName.Length == 0 || TagsOf(galleryTags, g.Id).Any(x => x.Equals(tagName, StringComparison.OrdinalIgnoreCase))))
-                .SelectMany(g => GalleryRules.Sections(g).Where(s => Hit(s.Title) || Hit(s.Folder)).Select(s => (object)new
+                .SelectMany(g => GalleryRules.Sections(g).Where(s => Hit(s.Title) || Hit(s.Folder) || (s.Game?.Opponent is { } so && Hit(so))).Select(s => (object)new
                 {
-                    slug = g.Slug, gallery = g.Title, folder = s.Folder, title = string.IsNullOrWhiteSpace(s.Title) ? s.Folder : s.Title, eventDate = g.EventDate, eventEndDate = g.EventEndDate,
+                    slug = g.Slug, gallery = g.Title, folder = s.Folder, title = string.IsNullOrWhiteSpace(s.Title) ? s.Folder : s.Title, eventDate = g.EventDate, eventEndDate = g.EventEndDate, game = GalleryRules.GameOut(s.Game),
                     cover = photos.Where(p => p.GalleryId == g.Id && string.Equals(GalleryRules.SectionOf(g, p.RelPath), s.Folder, StringComparison.OrdinalIgnoreCase))
                         .OrderBy(p => p.TakenAt).Select(p => (int?)p.Id).FirstOrDefault()
                 })).Take(12).ToList();

@@ -805,3 +805,23 @@ header#top.team-stripe { border-bottom: 4px solid var(--team-2, var(--accent)); 
 .player-page { min-height: 40px; padding: 8px 14px; border-radius: 999px; font-size: 15px; display: inline-flex; align-items: center; text-decoration: none; }
 @media (max-width: 600px) { .player-page-slot:not(:empty), .player-page { width: 100%; justify-content: center; } }
 .roster-page { padding: 4px 10px; font-size: 13px; }
+
+/* The game a gallery or section is of: opponent, result badge, note */
+.game-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.game-head { margin: 2px 0 6px; font-size: 17px; }
+.game-section { margin: 0 0 10px; }
+.game-player { margin: 4px 0 0; font-size: 14px; }
+.game-card { font-size: 14px; gap: 4px 8px; }
+.game-vs { font-weight: 600; }
+.game-result { display: inline-block; padding: 1px 9px; border-radius: 999px; font-weight: 700; font-size: .9em; background: var(--line); color: var(--fg); white-space: nowrap; }
+.game-result.won { background: #15803d; color: #fff; }
+.game-result.lost { background: #6b7280; color: #fff; }
+.game-result.tied { background: #a16207; color: #fff; }
+.sec-result { font-size: 13px; font-weight: 600; opacity: .85; }
+.game-inputs { flex-wrap: wrap; gap: 8px; align-items: center; }
+.game-inputs > input { flex: 1 1 180px; min-width: 0; width: auto; }
+.game-inputs .score-pair { gap: 6px; flex-wrap: nowrap; }
+.game-inputs .score-box { width: 4.2em; text-align: center; }
+.game-inputs.small { margin: 6px 0; }
+.card .meta .game-line { display: flex; justify-content: center; margin: 2px 0; }
+.card .meta .game-line > span { display: inline-block; }

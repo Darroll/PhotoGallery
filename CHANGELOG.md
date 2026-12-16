@@ -2,6 +2,13 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.15.0
+
+- **Game details on a gallery.** In a gallery's General settings, **Game** takes who your team played, the score (your team's goals first) and a short note such as League or Cup final. Parents see "vs Lakeside United", a **Won 3–1** badge and the note under the title, on the gallery's card on the home page and in search, and on each player's photo page. Fill in the opponent before the game and add the score later; empty boxes show nothing.
+- **Tournaments:** each section (one game) has its own opponent, score and note, shown under its heading, with the result on its tab.
+- **Season schedule link:** on the Teams page, **Schedule link** takes the address of a season's schedule (the league site, TeamSnap, a shared calendar). Every gallery of that season gets a **📅 Season schedule** button. A new season starts without one.
+- Searching for the other team's name finds its games, and a shared gallery link previews the game in chat apps ("vs Lakeside United · Won 3–1 · League").
+
 ## 2.14.0
 
 - **A photo page for each player.** In a gallery, pick a player's chip and tap **All 12 photos of #10 →**: one page with every photo of her in every game, on every team and season she plays (a girl typed by the same name on several rosters is one player), newest season first, with season chips when there are several. Parents share it with **Share this page** or **Copy link**; tapping a photo opens it in its gallery, showing only her photos, where Save and Download work as usual.

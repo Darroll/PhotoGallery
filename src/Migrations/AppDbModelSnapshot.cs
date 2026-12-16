@@ -15,7 +15,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215035302_PlayerPages";
+    public override string LastMigrationId => "20261215201219_GameInfo";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -516,6 +516,10 @@ partial class AppDbModelSnapshot : ModelSnapshot
                     .HasColumnType("INTEGER");
 
                 b.Property<string>("FootageLinks")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Game")
                     .IsRequired()
                     .HasColumnType("TEXT");
 
@@ -1126,6 +1130,10 @@ partial class AppDbModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ScheduleUrl")
                     .IsRequired()
                     .HasColumnType("TEXT");
 

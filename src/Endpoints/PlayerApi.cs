@@ -8,7 +8,7 @@ namespace PhotoGallery;
 /// </summary>
 public static class PlayerApi
 {
-    record TeamInput(string? Name, string? Colors, bool? TagWithNames, string? Roster, string? Season = null);
+    record TeamInput(string? Name, string? Colors, bool? TagWithNames, string? Roster, string? Season = null, string? ScheduleUrl = null);
     /// <summary>A fix to one photo: the player really in it (a roster number, or none for "not a player"), replacing a suggestion or a number read wrongly.</summary>
     record PhotoPlayerInput(string? Number, int? Suggestion, string? Sighting);
     record AutoTagInput(bool? AutoTag);
@@ -30,7 +30,7 @@ public static class PlayerApi
     static object TeamOut(Team t, int galleries, IEnumerable<FoundNumber>? found = null) => new
     {
         t.Id, t.Name, t.Season, fullName = t.FullName, t.Colors, t.TagWithNames, galleries, t.CreatedAt,
-        logo = TeamLook.LogoUrl(t), mainColor = t.MainColor, secondColor = t.SecondColor, siteLook = t.SiteLook,
+        logo = TeamLook.LogoUrl(t), mainColor = t.MainColor, secondColor = t.SecondColor, siteLook = t.SiteLook, scheduleUrl = t.ScheduleUrl,
         // numbers the AI read on players in this team's jerseys (not ones the admin said are not ours), most photos first
         found = found ?? [],
         kits = PlayerTags.Kits(t.Colors).Select(k => { var (shirt, number) = PlayerTags.SplitJersey(k.Description); return new { name = k.Name, description = k.Description, shirt, number }; }),
@@ -511,6 +511,11 @@ public static class PlayerApi
         t.Season = season;
         t.Colors = string.Join("\n", PlayerTags.Kits(Cut(input.Colors, 20000)).Take(100).Select(k => k.Name == k.Description ? k.Description : $"{k.Name}: {k.Description}"));
         t.TagWithNames = input.TagWithNames == true;
+        if (input.ScheduleUrl != null)
+        {
+            t.ScheduleUrl = GalleryRules.CleanUrl(input.ScheduleUrl);
+            if (t.ScheduleUrl.Length == 0 && input.ScheduleUrl.Trim().Length > 0) return "The schedule link should start with https://";
+        }
         if (input.Roster != null)
         {
             var roster = PlayerTags.ParseRoster(input.Roster);

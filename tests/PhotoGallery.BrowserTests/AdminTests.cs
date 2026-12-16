@@ -38,6 +38,48 @@ public class AdminTests(LiveApp app) : IClassFixture<LiveApp>
     }
 
     [Fact]
+    public async Task The_game_typed_in_General_shows_to_parents_with_its_result()
+    {
+        var (slug, id, _) = await app.TeamGalleryAsync("Game day");
+        var errors = new List<string>();
+        var page = await SignedInAsync(errors);
+        await page.GotoAsync($"/admin/galleries/{id}");
+        await page.GetByLabel("Opponent").FillAsync("Lakeside United");
+        await page.GetByLabel("Our goals").FillAsync("3");
+        await page.GetByLabel("Their goals").FillAsync("1");
+        await page.GetByLabel("Game note").FillAsync("League");
+        await Shot(page.Locator(".field").Filter(new() { Has = page.Locator("label", new() { HasTextRegex = new Regex("^Game$") }) }), "admin-game");
+        await page.Locator(".savebar button").ClickAsync();
+        await Assertions.Expect(page.GetByText("Saved", new() { Exact = true })).ToBeVisibleAsync();
+
+        var phone = await app.PhoneAsync(errors);
+        await phone.GotoAsync($"/g/{slug}");
+        var line = phone.Locator(".game-head");
+        await Assertions.Expect(line.Locator(".game-vs")).ToHaveTextAsync("vs Lakeside United");
+        await Assertions.Expect(line.Locator(".game-result.won")).ToHaveTextAsync("Won 3–1");
+        await Assertions.Expect(line.Locator(".game-note")).ToHaveTextAsync("League");
+        await ShotPage(phone, "gallery-game");
+        await phone.GotoAsync("/");
+        await Assertions.Expect(phone.Locator(".game-card .game-result").First).ToBeVisibleAsync();
+        await ShotPage(phone, "home-game");
+        Assert.True(errors.Count == 0, string.Join("\n", errors));
+    }
+
+    static async Task Shot(ILocator el, string name)
+    {
+        var dir = Environment.GetEnvironmentVariable("PG_SHOTS");
+        if (!string.IsNullOrEmpty(dir)) await el.ScreenshotAsync(new() { Path = Path.Combine(dir, name + ".png") });
+    }
+
+    static async Task ShotPage(IPage page, string name)
+    {
+        var dir = Environment.GetEnvironmentVariable("PG_SHOTS");
+        if (string.IsNullOrEmpty(dir)) return;
+        await page.WaitForTimeoutAsync(300);
+        await page.ScreenshotAsync(new() { Path = Path.Combine(dir, name + ".png") });
+    }
+
+    [Fact]
     public async Task Save_still_works_when_a_browser_extension_adds_an_element_to_the_links()
     {
         // 2.12.3 fix: an extension injected an element into the links list and Save broke on it

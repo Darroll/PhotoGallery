@@ -75,7 +75,7 @@ public static class LinkPreview
     static string EventLine(Gallery g)
     {
         var date = GalleryRules.DateRangeText(g.EventDate, g.EventEndDate);
-        return string.Join(" · ", new[] { date, g.Location }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        return string.Join(" · ", new[] { GalleryRules.GameLine(GalleryRules.GameOf(g)), date, g.Location }.Where(x => !string.IsNullOrWhiteSpace(x)));
     }
 
     static string Meta(string attr, string name, string value) =>

@@ -1608,6 +1608,7 @@ async function teamsPanel() {
         kitList, h('button', { text: '+ Add jersey', onclick: () => { const r = kitRow(null); kitList.append(r); r.querySelector('input').focus(); } }));
       colors.read = () => [...kitList.children].map(r => r.read()).filter(Boolean).join('\n');
       const names = h('input', { type: 'checkbox', checked: t ? t.tagWithNames : false });
+      const schedule = h('input', { type: 'url', maxlength: 500, value: t ? t.scheduleUrl || '' : '', placeholder: 'https://...', 'aria-label': 'Schedule link' });
       // roster: one row per player, the jersey number (typed, or picked from the numbers found in this team's photos), the name,
       // and on the right the other teams a player with this name is on
       const found = (t && t.found) || [];
@@ -1673,7 +1674,7 @@ async function teamsPanel() {
       const look = t ? null : teamLookEditor(null);
       const save = h('button', { class: 'primary', text: t ? 'Save' : 'Add team', onclick: async () => {
         if (!check()) { msg.textContent = 'Fix the roster first.'; return; }
-        const body = { name: name.value, season: season.value, colors: colors.read(), tagWithNames: names.checked, roster: roster.read() };
+        const body = { name: name.value, season: season.value, colors: colors.read(), tagWithNames: names.checked, roster: roster.read(), scheduleUrl: schedule.value };
         const res = await api(t ? `/api/admin/teams/${t.id}` : '/api/admin/teams', { method: t ? 'PUT' : 'POST', body });
         if (!res.ok) { msg.textContent = aiErr(res); return; }
         // a new team's logo and colours are saved once it exists (a new season of a known team already has that team's)
@@ -1691,6 +1692,7 @@ async function teamsPanel() {
         field('Season', season, 'Such as Fall 2026. Each season has its own roster and jerseys. A gallery of this season is listed under it on the home page.'),
         field('Jerseys', colors, 'Each jersey the team wears: a name (Home, Away), the shirt colour and the number colour. Each gallery picks the jersey worn that day. Other teams may use the same colours.'),
         field('Roster', roster, 'One player per row: the jersey number (type it, or pick one the AI found in this team\'s photos), then a name if you like. Only these numbers are tagged. On the right you see the other teams a player with that name is on. Type a girl\'s name the same way on every roster she is on (#42 on one team, #11 on another, or a new season) so she is one player: a parent who follows her gets her photos from all of them. Two different girls with the same name need names that differ, such as Emma S. and Emma K. Names stay off the site unless names in tags is on.'),
+        field('Schedule link', schedule, 'The address of this season\'s game schedule, such as the league site, TeamSnap or a shared calendar. Every gallery of this season gets a Season schedule button. Each season has its own.'),
         field('Names in tags', h('label', {}, names, ' Tag photos with the player\'s name ("Emma 10")'), 'Off keeps children\'s names off the site: tags use the team and number.'),
         look ? field('Logo and colours', look, 'The team\'s logo and colours dress its galleries: the main colour for buttons and highlights, the second for the stripe under the header. Every season shares them.') : null);
       const actions = h('div', { class: 'row' }, save, del, msg);
@@ -1844,7 +1846,7 @@ async function presetSection(g, isDirty) {
     const fresh = await presetSection(g, isDirty); sec.replaceWith(fresh);
   } });
   const sec = section('Save as preset', 'Start new galleries with these settings', false,
-    h('p', { class: 'muted', text: 'Saves this gallery\'s settings, as last saved, so a new gallery can start with them: who can open it and its password, invited groups, tags, location, downloads, RAW and curated only, likes and comments, watermark, the team and jersey, automatic player checks, parent suggestions and follow a player. The title, dates, cover, links and sections stay with this gallery. Manage presets in ' }, h('a', { href: '/admin/settings/presets', text: 'Gallery presets' }), '.'),
+    h('p', { class: 'muted', text: 'Saves this gallery\'s settings, as last saved, so a new gallery can start with them: who can open it and its password, invited groups, tags, location, downloads, RAW and curated only, likes and comments, watermark, the team and jersey, automatic player checks, parent suggestions and follow a player. The title, dates, game, cover, links and sections stay with this gallery. Manage presets in ' }, h('a', { href: '/admin/settings/presets', text: 'Gallery presets' }), '.'),
     h('div', { class: 'row' }, name, target, h('label', {}, makeDefault, ' New galleries start with this'), save), msg);
   return sec;
 }
@@ -1976,6 +1978,22 @@ async function viewGallerySettings(app, id) {
     } }), videoMsg));
   const collectLinks = () => rowsOf(linkRows).map(r => r.get()).filter(l => l.url);
 
+  // The game: who we played, the score (ours first) and a note. Used for the gallery and for each section of a tournament.
+  const gameInputs = (game, small) => {
+    const gm = game || {};
+    const opp = track(h('input', { type: 'text', value: gm.opponent || '', maxlength: 60, placeholder: small ? 'Opponent' : 'e.g. Lakeside United', 'aria-label': 'Opponent' }));
+    const score = (v, label) => track(h('input', { type: 'number', min: 0, max: 99, inputmode: 'numeric', class: 'score-box', value: v ?? '', 'aria-label': label }));
+    const us = score(gm.us, 'Our goals'), them = score(gm.them, 'Their goals');
+    const note = track(h('input', { type: 'text', value: gm.note || '', maxlength: 40, placeholder: small ? 'Note' : 'e.g. League, Cup semi-final', 'aria-label': 'Game note' }));
+    const box = h('div', { class: 'row game-inputs' + (small ? ' small' : '') },
+      small ? h('span', { class: 'muted', text: 'vs' }) : null, opp,
+      h('span', { class: 'row score-pair' }, us, h('span', { class: 'muted', text: '–' }), them), note);
+    const num = (el) => el.value === '' ? null : Number(el.value);
+    box.get = () => ({ opponent: opp.value.trim(), us: num(us), them: num(them), note: note.value.trim() });
+    return box;
+  };
+  const game = gameInputs(g.game, false);
+
   // Sections: sub folders of the library folder, each under its own heading with its own videos (e.g. one game of a tournament)
   const sectionRows = h('div', { class: 'section-rows' });
   const sectionMsg = h('span', { class: 'muted' });
@@ -1989,7 +2007,8 @@ async function viewGallerySettings(app, id) {
       links.append(lrow);
     };
     (s.links || []).forEach(addSLink);
-    const title = track(h('input', { type: 'text', value: s.title || '', placeholder: 'Heading, e.g. Game 1 vs Team X', maxlength: 80, 'aria-label': 'Section heading' }));
+    const title = track(h('input', { type: 'text', value: s.title || '', placeholder: 'Heading, e.g. Game 1', maxlength: 80, 'aria-label': 'Section heading' }));
+    const sGame = gameInputs(s.game, true);
     const move = (dir) => { const sib = dir < 0 ? row.previousElementSibling : row.nextElementSibling; if (!sib) return; dir < 0 ? row.parentNode.insertBefore(row, sib) : row.parentNode.insertBefore(sib, row); touch(); };
     const row = h('div', { class: 'section-row' },
       h('div', { class: 'row' },
@@ -1997,8 +2016,8 @@ async function viewGallerySettings(app, id) {
         h('button', { title: 'Move up', 'aria-label': 'Move section up', text: '↑', onclick: () => move(-1) }),
         h('button', { title: 'Move down', 'aria-label': 'Move section down', text: '↓', onclick: () => move(1) }),
         h('button', { class: 'danger', text: 'Remove', title: 'Stop showing this folder as its own section', onclick: () => { row.remove(); touch(); } })),
-      title, links, h('button', { text: '+ Add video or link', onclick: () => { addSLink(); touch(); } }));
-    row.get = () => ({ folder: s.folder, title: title.value.trim(), links: rowsOf(links).map(r => r.get()).filter(l => l.url) });
+      title, sGame, links, h('button', { text: '+ Add video or link', onclick: () => { addSLink(); touch(); } }));
+    row.get = () => ({ folder: s.folder, title: title.value.trim(), game: sGame.get(), links: rowsOf(links).map(r => r.get()).filter(l => l.url) });
     sectionRows.append(row);
   };
   (g.sections || []).forEach(s => addSectionRow(s));
@@ -2020,6 +2039,7 @@ async function viewGallerySettings(app, id) {
       field('Title', title), field('URL name', slug, `Gallery address: /g/${g.slug}`), field('Description', desc),
       field('Event date', h('div', { class: 'row' }, eventDate, h('span', { class: 'muted', text: 'to' }), eventEnd), 'The first day, and the last day if the event lasts longer (a weekend, a week). Leave the last day empty for a one-day event. Search finds the gallery on any of its days.'),
       field('Location', location_),
+      field('Game', game, 'Who your team played, the score with your team\'s goals first, and a note such as League or Cup final. Parents see it under the title, on the gallery\'s card and on each player\'s page. Fill in what you know; add the score later. For a tournament, give each section its own game instead.'),
       field('Season', season, 'The heading this gallery is listed under on the home page. Leave it empty to go by the event date' + (g.autoSeason ? ` (now ${g.autoSeason})` : '') + '. Galleries with the same season are listed together. How seasons are worked out is in Settings, Site and appearance.'),
       field('Tags', tagsInput, 'Click + to add a label that helps visitors find this gallery in search. Start typing to pick one already in use.'),
       field('Videos and links', footage, 'Paste YouTube links to show the recordings together on the gallery page (leave the title empty to use the video\'s own title). Preview images are re-checked on YouTube every 12 hours; use Refresh thumbnails and previews to update them now. Choose a category for each link: Video links show in a grid above the photos, External links show below the gallery. Tick Button under title to also show a link as a button beside the title. Only http and https links are kept, up to 30.'),
@@ -2131,7 +2151,7 @@ async function viewGallerySettings(app, id) {
       allowedSizes: sizeBoxes.every(x => x.box.checked) ? '' : sizeBoxes.filter(x => x.box.checked).map(x => x.px).join(','),
       allowedFormats: fmtBoxes.every(x => x.box.checked) ? '' : fmtBoxes.filter(x => x.box.checked).map(x => x.f).join(','),
       watermarkView: wmView.checked, watermarkDownload: wmDl.checked, allowGuestUpload: guestUp.checked, allowLikes: allowLikes.checked, showLikeCounts: showLikes.checked, allowComments: allowComments.checked, allowFeedback: allowFeedback.checked,
-      rawMatchMode: Number(rawMode.value), allowRaw: allowRaw.checked, hideRawOnly: hideRaw.checked, footageLinks: collectLinks(), sections: collectSections()
+      rawMatchMode: Number(rawMode.value), allowRaw: allowRaw.checked, hideRawOnly: hideRaw.checked, footageLinks: collectLinks(), sections: collectSections(), game: game.get()
     };
     if (pw.value) body.password = pw.value === '-' ? '' : pw.value;
     const r = await api('/api/admin/galleries/' + g.id, { method: 'PUT', body });

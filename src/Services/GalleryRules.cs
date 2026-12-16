@@ -137,7 +137,57 @@ public static class GalleryRules
     }
 
     /// <summary>A sub folder of the gallery folder shown under its own heading. <c>Folder</c> "" is the photos that sit directly in the gallery folder.</summary>
-    public record GallerySection(string Folder, string Title, List<FootageLink>? Links = null);
+    public record GallerySection(string Folder, string Title, List<FootageLink>? Links = null, GameInfo? Game = null);
+
+    /// <summary>
+    /// The game a gallery (or one game of a tournament, a section) shows: who we played, the score once known, and a short note
+    /// ("League", "Cup semi-final"). <c>Us</c> is our team's goals. Every part is optional; a game with no opponent and no score is none.
+    /// </summary>
+    public record GameInfo(string? Opponent = null, int? Us = null, int? Them = null, string? Note = null);
+
+    static readonly System.Text.Json.JsonSerializerOptions GameJson = new() { PropertyNameCaseInsensitive = true, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
+
+    /// <summary>Trimmed and capped; scores 0 to 99 and only as a pair (one side alone is a typo); null when nothing is left.</summary>
+    public static GameInfo? CleanGame(GameInfo? g)
+    {
+        if (g == null) return null;
+        static string? Text(string? s, int max) { s = new string((s ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim(); return s.Length == 0 ? null : s.Length > max ? s[..max] : s; }
+        var opponent = Text(g.Opponent, 60);
+        if (opponent != null && opponent.StartsWith("vs ", StringComparison.OrdinalIgnoreCase)) opponent = Text(opponent[3..], 60);
+        var note = Text(g.Note, 40);
+        int? us = g.Us is >= 0 and <= 99 ? g.Us : null, them = g.Them is >= 0 and <= 99 ? g.Them : null;
+        if (us == null || them == null) us = them = null;
+        return opponent == null && us == null && note == null ? null : new GameInfo(opponent, us, them, note);
+    }
+
+    public static GameInfo? GameOf(Gallery g)
+    {
+        if (string.IsNullOrWhiteSpace(g.Game)) return null;
+        try { return CleanGame(System.Text.Json.JsonSerializer.Deserialize<GameInfo>(g.Game, GameJson)); }
+        catch { return null; }
+    }
+
+    public static string SaveGame(GameInfo? g) => CleanGame(g) is { } clean ? System.Text.Json.JsonSerializer.Serialize(clean, GameJson) : "";
+
+    /// <summary>"Won", "Lost" or "Tied" with the score, our goals first ("Won 3–1"), or null before the score is in.</summary>
+    public static string? ResultText(GameInfo? g) =>
+        g?.Us is { } us && g.Them is { } them ? $"{(us > them ? "Won" : us < them ? "Lost" : "Tied")} {us}–{them}" : null;
+
+    /// <summary>One line for parents: "vs Lakeside United · Won 3–1 · League". Empty when there is no game.</summary>
+    public static string GameLine(GameInfo? g) =>
+        g == null ? "" : string.Join(" · ", new[] { g.Opponent is { } o ? "vs " + o : null, ResultText(g), g.Note }.Where(x => x != null));
+
+    /// <summary>The game as visitors get it, or null: the parts plus the ready-made result and line.</summary>
+    public static object? GameOut(GameInfo? g) => CleanGame(g) is { } c
+        ? new { opponent = c.Opponent, us = c.Us, them = c.Them, note = c.Note, result = ResultText(c), line = GameLine(c) }
+        : null;
+
+    /// <summary>A team's season schedule link: http or https only, or empty.</summary>
+    public static string CleanUrl(string? url)
+    {
+        url = (url ?? "").Trim();
+        return url.Length <= 500 && Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) ? u.ToString() : "";
+    }
 
     public static List<GallerySection> Sections(Gallery g)
     {
@@ -158,7 +208,7 @@ public static class GalleryRules
             var title = (s.Title ?? "").Trim();
             if (title.Length == 0) title = Pretty(folder);
             var links = Links(new Gallery { FootageLinks = CleanLinks(s.Links) });
-            clean.Add(new GallerySection(folder, title.Length > 80 ? title[..80] : title, links));
+            clean.Add(new GallerySection(folder, title.Length > 80 ? title[..80] : title, links, CleanGame(s.Game)));
             if (clean.Count == 50) break;
         }
         return System.Text.Json.JsonSerializer.Serialize(clean);
@@ -205,7 +255,8 @@ public static class GalleryRules
         var result = configured.Where(s => s.Folder.Length > 0).ToList();
         var known = result.Select(s => s.Folder).ToHashSet(StringComparer.OrdinalIgnoreCase);
         result.AddRange(present.Where(f => f.Length > 0 && !known.Contains(f)).OrderBy(f => f, new NaturalComparer()).Select(f => new GallerySection(f, Pretty(f))));
-        if (present.Contains("")) result.Add(new GallerySection("", configured.FirstOrDefault(s => s.Folder.Length == 0)?.Title is { Length: > 0 } t ? t : "Other photos", configured.FirstOrDefault(s => s.Folder.Length == 0)?.Links));
+        var loose = configured.FirstOrDefault(s => s.Folder.Length == 0);
+        if (present.Contains("")) result.Add(new GallerySection("", loose?.Title is { Length: > 0 } t ? t : "Other photos", loose?.Links, loose?.Game));
         return result;
     }
 
