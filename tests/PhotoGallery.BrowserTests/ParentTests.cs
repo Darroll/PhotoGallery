@@ -76,6 +76,7 @@ public class ParentTests(LiveApp app) : IClassFixture<LiveApp>
         var shared = await page.EvaluateAsync<string[]>("window.__shared");
         Assert.Equal(new[] { "a.jpg", "c.jpg" }, shared.Order().ToArray());
         Assert.DoesNotContain("/admin.js", scripts);   // a parent's phone never downloads the admin pages
+        Assert.DoesNotContain("/help.js", scripts);    // nor the help texts, until help is turned on
         Assert.True(errors.Count == 0, string.Join("\n", errors));
     }
 

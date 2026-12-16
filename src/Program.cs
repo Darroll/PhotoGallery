@@ -153,7 +153,7 @@ var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.Conten
 string AssetVersion()
 {
     using var sha = System.Security.Cryptography.SHA256.Create();
-    foreach (var f in new[] { "app.js", "admin.js", "style.css", "theme.js" })
+    foreach (var f in new[] { "app.js", "admin.js", "help.js", "style.css", "theme.js" })
         sha.TransformBlock(File.ReadAllBytes(Path.Combine(webRoot, f)), 0, (int)new FileInfo(Path.Combine(webRoot, f)).Length, null, 0);
     sha.TransformFinalBlock([], 0, 0);
     return Convert.ToHexString(sha.Hash!)[..10].ToLowerInvariant();

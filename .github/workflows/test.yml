@@ -14,7 +14,7 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - name: Front-end syntax check
-        run: node --check src/wwwroot/app.js && node --check src/wwwroot/admin.js
+        run: node --check src/wwwroot/app.js && node --check src/wwwroot/admin.js && node --check src/wwwroot/help.js
       - name: Tests
         run: dotnet test tests/PhotoGallery.Tests -c Release --nologo
 

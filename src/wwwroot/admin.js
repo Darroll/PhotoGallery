@@ -1596,7 +1596,7 @@ async function teamsPanel() {
           h('label', { class: 'kit-cell' }, h('span', { class: 'muted', text: 'Name' }), kname),
           h('label', { class: 'kit-cell' }, h('span', { class: 'muted', text: 'Shirt' }), shirt),
           h('label', { class: 'kit-cell' }, h('span', { class: 'muted', text: 'Numbers' }), num),
-          h('button', { text: '×', class: 'kit-x', title: 'Remove this jersey', 'aria-label': 'Remove this jersey', onclick: () => { row.remove(); if (!kitList.children.length) kitList.append(kitRow(null)); } }));
+          h('button', { text: '×', class: 'kit-x', title: 'Remove this jersey', 'aria-label': 'Remove this jersey', onclick: () => { row.remove(); if (!kids(kitList).length) kitList.append(kitRow(null)); } }));
         row.read = () => {
           const n = kname.value.trim().replace(/:/g, ' '), d = jerseyText(shirt.value, num.value);
           return d ? (n ? `${n}: ${d}` : d) : '';
@@ -1607,7 +1607,7 @@ async function teamsPanel() {
       kitList.append(...kits0.map(kitRow));
       const colors = h('div', {}, h('datalist', { id: 'jersey-colours' }, JERSEY_COLOURS.map(c => h('option', { value: c }))),
         kitList, h('button', { text: '+ Add jersey', onclick: () => { const r = kitRow(null); kitList.append(r); r.querySelector('input').focus(); } }));
-      colors.read = () => [...kitList.children].map(r => r.read()).filter(Boolean).join('\n');
+      colors.read = () => kids(kitList).map(r => r.read()).filter(Boolean).join('\n');
       const names = h('input', { type: 'checkbox', checked: t ? t.tagWithNames : false });
       const schedule = h('input', { type: 'url', maxlength: 500, value: t ? t.scheduleUrl || '' : '', placeholder: 'https://...', 'aria-label': 'Schedule link' });
       // roster: one row per player, the jersey number (typed, or picked from the numbers found in this team's photos), the name,
@@ -1632,7 +1632,7 @@ async function teamsPanel() {
           check(); drawFound();
         });
         const row = h('div', { class: 'roster-row' }, num, pname,
-          h('button', { text: '×', class: 'kit-x', title: 'Remove this player', 'aria-label': 'Remove this player', onclick: () => { row.remove(); if (!rosterList.children.length) rosterList.append(rosterRow(null)); check(); } }),
+          h('button', { text: '×', class: 'kit-x', title: 'Remove this player', 'aria-label': 'Remove this player', onclick: () => { row.remove(); if (!kids(rosterList).length) rosterList.append(rosterRow(null)); check(); } }),
           p && p.id ? h('button', { text: 'Page', class: 'roster-page', title: 'Her photo page: every photo of her in public galleries, to share', onclick: () => playerPageSheet(p, t) }) : null, also);
         row.num = num; row.pname = pname; row.note = note;
         note();
@@ -1642,7 +1642,7 @@ async function teamsPanel() {
       const rosterMsg = h('div', { class: 'err', role: 'status' });
       // flags a number used twice or a name without a number; returns false when the roster cannot be saved
       const check = () => {
-        const rows = [...rosterList.children], seen = new Map();
+        const rows = kids(rosterList), seen = new Map();
         let ok = true, problem = '';
         for (const row of rows) {
           const n = row.num.value.trim();
@@ -1654,14 +1654,14 @@ async function teamsPanel() {
         return ok;
       };
       rosterList.append(...(t && t.players.length ? t.players : [null]).map(rosterRow));
-      name.addEventListener('input', () => [...rosterList.children].forEach(r => r.note()));
-      const onRoster = () => new Set([...rosterList.children].map(r => r.num.value.trim()).filter(Boolean));
+      name.addEventListener('input', () => kids(rosterList).forEach(r => r.note()));
+      const onRoster = () => new Set(kids(rosterList).map(r => r.num.value.trim()).filter(Boolean));
       // numbers found in photos that are not on the roster yet: one tap adds a row with that number
       const foundChips = h('div', { class: 'found-chips' });
       const drawFound = () => {
         const have = onRoster(), left = found.filter(f => !have.has(f.number));
         foundChips.replaceChildren(...(left.length ? [h('span', { class: 'muted', text: 'Found in photos: ' }), ...left.slice(0, 20).map(f => h('button', { class: 'num-chip', text: `#${f.number}`, title: `Found in ${f.photos} photo${f.photos === 1 ? '' : 's'}. Add to the roster.`, onclick: () => {
-          const empty = [...rosterList.children].find(r => !r.num.value.trim() && !r.pname.value.trim());
+          const empty = kids(rosterList).find(r => !r.num.value.trim() && !r.pname.value.trim());
           const r = empty || rosterRow(null); if (!empty) rosterList.append(r);
           r.num.value = f.number; check(); drawFound(); r.pname.focus();
         } }))] : []));
@@ -1671,7 +1671,7 @@ async function teamsPanel() {
       drawFound();
       const roster = h('div', {}, foundList, rosterList, rosterMsg,
         h('div', { class: 'row' }, h('button', { text: '+ Add player', onclick: addRow })), foundChips);
-      roster.read = () => [...rosterList.children].map(r => { const n = r.num.value.trim(), nm = r.pname.value.trim(); return n ? (nm ? `${n} ${nm}` : n) : ''; }).filter(Boolean).join('\n');
+      roster.read = () => kids(rosterList).map(r => { const n = r.num.value.trim(), nm = r.pname.value.trim(); return n ? (nm ? `${n} ${nm}` : n) : ''; }).filter(Boolean).join('\n');
       const look = t ? null : teamLookEditor(null);
       // the season's parents' list: a People group whose members get an email when one of its galleries is up. Saved at once.
       const mailMsg = h('span', { class: 'muted', role: 'status' });
@@ -1985,7 +1985,7 @@ async function viewGallerySettings(app, id) {
   });
   // The rows we made, and nothing else: a browser extension can slip its own element in beside a YouTube link (a download
   // button, say), and reading that as a link row broke Save.
-  const rowsOf = (el) => [...el.children].filter(r => typeof r.get === 'function');
+  const rowsOf = (el) => kids(el).filter(r => typeof r.get === 'function');
   const linkRows = h('div', { class: 'link-rows' });
   const addLinkRow = (l = { label: '', url: '' }) => {
     const label = track(h('input', { type: 'text', placeholder: 'Title (optional for YouTube)', value: l.label || '', maxlength: 60 }));
@@ -2007,7 +2007,7 @@ async function viewGallerySettings(app, id) {
     const button = track(h('input', { type: 'checkbox', checked: !!l.button }));
     const note = track(h('input', { type: 'text', class: 'link-note', placeholder: 'Note (optional), shown with the link', value: l.note || '', maxlength: 200 }));
     const badge = h('span', { class: 'link-health hidden' });
-    const move = (dir) => { const sib = dir < 0 ? row.previousElementSibling : row.nextElementSibling; if (!sib) return; dir < 0 ? row.parentNode.insertBefore(row, sib) : row.parentNode.insertBefore(sib, row); touch(); };
+    const move = (dir) => { const sib = sibling(row, dir); if (!sib) return; dir < 0 ? row.parentNode.insertBefore(row, sib) : row.parentNode.insertBefore(sib, row); touch(); };
     const row = h('div', { class: 'link-row' }, label, url, category,
       h('label', { class: 'link-opt', title: 'Also show this link as a button under the gallery title' }, button, h('span', { text: 'Button under title' })),
       h('button', { title: 'Move up', 'aria-label': 'Move up', text: '↑', onclick: () => move(-1) }),
@@ -2084,7 +2084,7 @@ async function viewGallerySettings(app, id) {
     (s.links || []).forEach(addSLink);
     const title = track(h('input', { type: 'text', value: s.title || '', placeholder: 'Heading, e.g. Game 1', maxlength: 80, 'aria-label': 'Section heading' }));
     const sGame = gameInputs(s.game, true);
-    const move = (dir) => { const sib = dir < 0 ? row.previousElementSibling : row.nextElementSibling; if (!sib) return; dir < 0 ? row.parentNode.insertBefore(row, sib) : row.parentNode.insertBefore(sib, row); touch(); };
+    const move = (dir) => { const sib = sibling(row, dir); if (!sib) return; dir < 0 ? row.parentNode.insertBefore(row, sib) : row.parentNode.insertBefore(sib, row); touch(); };
     const row = h('div', { class: 'section-row' },
       h('div', { class: 'row' },
         h('b', { text: s.folder }), h('span', { class: 'muted', text: count === undefined ? 'folder' : plural(count, 'photo') }), h('span', { class: 'grow' }),
