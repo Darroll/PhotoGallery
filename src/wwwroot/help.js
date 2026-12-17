@@ -356,6 +356,7 @@
     'refresh thumbnails and previews': 'Fetch YouTube thumbnails and link previews again.',
     'admin-gallery:sections': 'Split the gallery into parts by subfolder, such as one per tournament game.',
     'find subfolders': 'Add a section for each subfolder of the gallery\'s folder.',
+    'refresh thumbnails': 'Fetch the YouTube thumbnails of this section\'s saved videos again, for example after changing a video\'s thumbnail on YouTube.',
     'photo order': 'How photos are sorted on the gallery page.',
     'reverse': 'Newest or Z to A first.',
     'layout': 'How photos are arranged: Rows, Squares, Columns or Big.',

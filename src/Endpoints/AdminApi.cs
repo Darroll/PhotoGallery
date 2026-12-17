@@ -698,16 +698,19 @@ public static class AdminApi
         });
 
         // fetch the current YouTube preview image again for every video in the gallery
-        secured.MapPost("/galleries/{id:int}/video-thumbnails/refresh", async (int id, AppDb db, AppConfig cfg, SettingsService settings) =>
+        // ?folder= refreshes one section's links only; without it, every link of the gallery and its sections
+        secured.MapPost("/galleries/{id:int}/video-thumbnails/refresh", async (int id, string? folder, AppDb db, AppConfig cfg, SettingsService settings) =>
         {
             var g = await db.Galleries.FirstOrDefaultAsync(x => x.Id == id);
             if (g == null) return Results.NotFound();
-            var ids = GalleryRules.AllLinks(g).Select(l => GalleryRules.YouTubeId(l.Url)).Where(v => v != null).Select(v => v!).Distinct().ToList();
+            var all = folder == null ? GalleryRules.AllLinks(g)
+                : GalleryRules.Sections(g).Where(s => string.Equals(s.Folder, folder, StringComparison.OrdinalIgnoreCase)).SelectMany(s => s.Links ?? new()).ToList();
+            var ids = all.Select(l => GalleryRules.YouTubeId(l.Url)).Where(v => v != null).Select(v => v!).Distinct().ToList();
             var refreshed = 0;
             foreach (var vid in ids) if (await VideoThumbs.RefreshAsync(cfg, vid)) refreshed++;
             // External links get their title and picture fetched again as well
             var urls = settings.LinkPreviews.Enabled
-                ? GalleryRules.Links(g).Where(l => GalleryRules.CategoryOf(l) == "external").Select(l => l.Url).Distinct().ToList()
+                ? all.Where(l => GalleryRules.CategoryOf(l) == "external").Select(l => l.Url).Distinct().ToList()
                 : new List<string>();
             var previewsRefreshed = 0;
             foreach (var u in urls) if (await ExternalLinkPreviews.RefreshAsync(cfg, u)) previewsRefreshed++;

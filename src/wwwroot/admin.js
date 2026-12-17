@@ -1993,20 +1993,24 @@ async function viewGallerySettings(app, id) {
   // The rows we made, and nothing else: a browser extension can slip its own element in beside a YouTube link (a download
   // button, say), and reading that as a link row broke Save.
   const rowsOf = (el) => kids(el).filter(r => typeof r.get === 'function');
-  const linkRows = h('div', { class: 'link-rows' });
-  const addLinkRow = (l = { label: '', url: '' }) => {
-    const label = track(h('input', { type: 'text', placeholder: 'Title (optional for YouTube)', value: l.label || '', maxlength: 60 }));
-    const url = track(h('input', { type: 'text', placeholder: 'https://www.youtube.com/watch?v=...', value: l.url || '' }));
-    // the cached YouTube preview image, for saved links only (a new link has none until the gallery is saved)
+  // the cached YouTube preview image of a link, for saved links only (a new link has none until the gallery is saved)
+  const linkThumb = (url, savedUrl) => {
     const thumb = h('img', { class: 'link-thumb', alt: '', hidden: true });
     thumb.onload = () => { thumb.hidden = false; };
     thumb.onerror = () => { thumb.hidden = true; };
     const showThumb = (bust) => {
       const m = url.value.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/);
-      if (!m || url.value.trim() !== (l.url || '').trim()) { thumb.hidden = true; return; }   // a link not saved yet has no preview to ask for
+      if (!m || url.value.trim() !== (savedUrl || '').trim()) { thumb.hidden = true; return; }
       thumb.src = `/vthumb/${m[1]}` + (bust ? `?t=${Date.now()}` : '');
     };
     url.addEventListener('change', () => showThumb(false));
+    return { thumb, showThumb };
+  };
+  const linkRows = h('div', { class: 'link-rows' });
+  const addLinkRow = (l = { label: '', url: '' }) => {
+    const label = track(h('input', { type: 'text', placeholder: 'Title (optional for YouTube)', value: l.label || '', maxlength: 60 }));
+    const url = track(h('input', { type: 'text', placeholder: 'https://www.youtube.com/watch?v=...', value: l.url || '' }));
+    const { thumb, showThumb } = linkThumb(url, l.url);
     const isYt = () => /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/)/.test(url.value);
     const category = track(h('select', { title: 'Video links show in the Videos grid above the photos. External links show below the gallery.' },
       h('option', { value: 'video', text: 'Video' }), h('option', { value: 'external', text: 'External' })));
@@ -2084,13 +2088,17 @@ async function viewGallerySettings(app, id) {
     const addSLink = (l = { label: '', url: '' }) => {
       const label = track(h('input', { type: 'text', placeholder: 'Title (optional for YouTube)', value: l.label || '', maxlength: 60 }));
       const url = track(h('input', { type: 'text', placeholder: 'https://www.youtube.com/watch?v=...', value: l.url || '' }));
-      const lrow = h('div', { class: 'link-row' }, label, url, h('button', { class: 'danger', text: 'Remove', onclick: () => { lrow.remove(); touch(); } }));
+      const { thumb, showThumb } = linkThumb(url, l.url);
+      const lrow = h('div', { class: 'link-row' }, label, url, h('button', { class: 'danger', text: 'Remove', onclick: () => { lrow.remove(); touch(); } }), thumb);
       lrow.get = () => ({ label: label.value.trim(), url: url.value.trim() });
+      lrow.showThumb = showThumb;
+      showThumb(false);
       links.append(lrow);
     };
     (s.links || []).forEach(addSLink);
     const title = track(h('input', { type: 'text', value: s.title || '', placeholder: 'Heading, e.g. Game 1', maxlength: 80, 'aria-label': 'Section heading' }));
     const sGame = gameInputs(s.game, true);
+    const sMsg = h('span', { class: 'muted' });
     const move = (dir) => { const sib = sibling(row, dir); if (!sib) return; dir < 0 ? row.parentNode.insertBefore(row, sib) : row.parentNode.insertBefore(sib, row); touch(); };
     const row = h('div', { class: 'section-row' },
       h('div', { class: 'row' },
@@ -2098,7 +2106,14 @@ async function viewGallerySettings(app, id) {
         h('button', { title: 'Move up', 'aria-label': 'Move section up', text: '↑', onclick: () => move(-1) }),
         h('button', { title: 'Move down', 'aria-label': 'Move section down', text: '↓', onclick: () => move(1) }),
         h('button', { class: 'danger', text: 'Remove', title: 'Stop showing this folder as its own section', onclick: () => { row.remove(); touch(); } })),
-      title, sGame, links, h('button', { text: '+ Add video or link', onclick: () => { addSLink(); touch(); } }));
+      title, sGame, links, h('div', { class: 'row' },
+        h('button', { text: '+ Add video or link', onclick: () => { addSLink(); touch(); } }),
+        h('button', { text: 'Refresh thumbnails', title: 'Fetch the current YouTube thumbnails, and the title and picture of other links, again for this section\'s saved links', onclick: async () => {
+          sMsg.textContent = 'Refreshing...';
+          const r = await api(`/api/admin/galleries/${g.id}/video-thumbnails/refresh?folder=${encodeURIComponent(s.folder)}`, { method: 'POST' });
+          if (r.ok) rowsOf(links).forEach(x => x.showThumb(true));
+          sMsg.textContent = !r.ok ? 'Could not refresh' : r.data.videos + r.data.links === 0 ? 'No saved videos or links in this section yet (Save first)' : `Refreshed ${r.data.refreshed} of ${r.data.videos} video thumbnails` + (r.data.links ? ` and ${r.data.linksRefreshed} of ${r.data.links} link previews` : '');
+        } }), sMsg));
     row.get = () => ({ folder: s.folder, title: title.value.trim(), game: sGame.get(), links: rowsOf(links).map(r => r.get()).filter(l => l.url) });
     sectionRows.append(row);
   };

@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using PhotoGallery.Tests;
@@ -92,6 +93,37 @@ public class AdminTests(LiveApp app) : IClassFixture<LiveApp>
         await Assertions.Expect(page.Locator(".savebar button")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator(".counts")).ToContainTextAsync("2 photos");
         Assert.True(errors.Count == 0, string.Join("\n", errors));
+    }
+
+    [Fact]
+    public async Task A_section_refreshes_its_own_video_thumbnails()
+    {
+        var original = VideoThumbs.Fetch;
+        try
+        {
+            var asked = new List<string>();
+            VideoThumbs.Fetch = vid => { lock (asked) asked.Add(vid); var p = Path.Combine(app.Data, "thumb-src.jpg"); TestImages.Write(p, 160, 90, 120); return Task.FromResult<byte[]?>(File.ReadAllBytes(p)); };
+            var folder = app.NewFolder(1);
+            Directory.CreateDirectory(Path.Combine(app.Library, folder, "Game_1"));
+            TestImages.Write(Path.Combine(app.Library, folder, "Game_1", "x.jpg"), 400, 300, 80);
+            var admin = await app.AdminAsync();
+            var made = await (await admin.PostAsJsonAsync("/api/admin/galleries", new { title = "Cup " + folder, folder, visibility = 0 })).ReadAsync();
+            var id = made.GetProperty("gallery").GetProperty("id").GetInt32();
+            var sections = new[] { new { folder = "Game_1", title = "Game 1", links = new[] { new { label = "", url = "https://youtu.be/sectthumb01" } } } };
+            (await admin.PutAsJsonAsync($"/api/admin/galleries/{id}", new { sections })).EnsureSuccessStatusCode();
+
+            var errors = new List<string>();
+            var page = await SignedInAsync(errors);
+            await page.GotoAsync($"/admin/galleries/{id}");
+            var row = page.Locator(".section-row");
+            await Assertions.Expect(row.Locator("img.link-thumb")).ToBeVisibleAsync();
+            lock (asked) asked.Clear();
+            await row.GetByRole(AriaRole.Button, new() { Name = "Refresh thumbnails", Exact = true }).ClickAsync();
+            await Assertions.Expect(row.GetByText("Refreshed 1 of 1 video thumbnails")).ToBeVisibleAsync();
+            Assert.Contains("sectthumb01", asked);
+            Assert.True(errors.Count == 0, string.Join("\n", errors));
+        }
+        finally { VideoThumbs.Fetch = original; }
     }
 
     static async Task Shot(ILocator el, string name)
