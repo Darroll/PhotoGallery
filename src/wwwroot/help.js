@@ -62,7 +62,7 @@
     'caption and alt text': 'The caption shows under the photo in the viewer. Alt text is read aloud by screen readers.',
     // admin overview
     'admin-overview:getting started': 'Steps that are left to set up the site. Hide this once you are done.',
-    'admin-overview:storage': 'Whether the photo library and the app data folder can be reached, and how much disk space is left.',
+    'admin-overview:storage': 'Whether the photo library and the app data folder can be reached, and how much disk space is left on each of them.',
     'admin-overview:galleries': 'Whether every gallery still finds its folder, which ones expire soon, and whether saved links still open.',
     'admin-overview:waiting for you': 'Guest uploads and caption suggestions that need your approval.',
     'admin-overview:email': 'Whether email alerts are set up and working.',
