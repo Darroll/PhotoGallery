@@ -2,6 +2,10 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.17.3
+
+- **Refresh thumbnails for a section's videos.** In a gallery split into sections (the games of a tournament), each section now has its own **Refresh thumbnails** button next to **+ Add video or link**, and each saved YouTube link in a section shows its thumbnail, as the gallery's own links do. The gallery's **Refresh thumbnails and previews** button now also refreshes the previews of External links inside sections.
+
 ## 2.17.2
 
 - **Fixed: subfolders of a gallery were offered as new galleries.** The New gallery list (and the first-run setup) now leaves out every folder inside a gallery's folder, such as the game folders of a tournament gallery, since their photos already show in that gallery. Making a gallery from one of them is refused with the name of the gallery it belongs to.
