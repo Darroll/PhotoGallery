@@ -9,6 +9,22 @@ public static class HealthApi
     // ok = green, warn = amber, bad = red, off = grey (switched off on purpose)
     record Check(string Id, string Group, string Label, string Status, string Value, string Detail, string? Link = null);
 
+    static Check DiskCheck(string id, string label, string path, string what)
+    {
+        try
+        {
+            // On Linux the path root of a folder is "/", which is the container's own disk (on Unraid the
+            // Docker vDisk), not the mapped folder. DriveInfo with the folder itself asks that folder's
+            // filesystem (statvfs), which is what we want to report.
+            var drive = new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(path) ?? path : path);
+            var free = drive.AvailableFreeSpace; var total = drive.TotalSize;
+            var pct = total > 0 ? (double)free / total * 100 : 100;
+            var status = free < 1L << 30 || pct < 3 ? "bad" : free < 5L << 30 || pct < 10 ? "warn" : "ok";
+            return new Check(id, "Storage", label, status, $"{fmt(free)} free", $"{pct:0}% of {fmt(total)} is free on the disk that holds {path} ({what}).");
+        }
+        catch { return new Check(id, "Storage", label, "off", "Unknown", $"The free space of {path} could not be read."); }
+    }
+
     static int Rank(string status) => status switch { "bad" => 3, "warn" => 2, "ok" => 1, _ => 0 };
 
     public static void Map(WebApplication app)
@@ -33,18 +49,10 @@ public static class HealthApi
                 ? new Check("datadir", "Storage", "App data folder", "ok", "Writable", cfg.DataDir)
                 : new Check("datadir", "Storage", "App data folder", "bad", "Cannot write", $"The app cannot write to {cfg.DataDir}, so the database, thumbnails and settings cannot be saved. {fixCmd}"));
 
-            try
-            {
-                // On Linux the path root of /data is "/", which is the container's own disk (on Unraid the
-                // Docker vDisk), not the mapped app data folder. DriveInfo with the folder itself asks that
-                // folder's filesystem (statvfs), which is what we want to report.
-                var drive = new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(cfg.DataDir) ?? cfg.DataDir : cfg.DataDir);
-                var free = drive.AvailableFreeSpace; var total = drive.TotalSize;
-                var pct = total > 0 ? (double)free / total * 100 : 100;
-                var status = free < 1L << 30 || pct < 3 ? "bad" : free < 5L << 30 || pct < 10 ? "warn" : "ok";
-                checks.Add(new Check("disk", "Storage", "Disk space for data and thumbnails", status, $"{fmt(free)} free", $"{pct:0}% of {fmt(total)} is free on the disk that holds {cfg.DataDir} (the database and thumbnail cache)."));
-            }
-            catch { checks.Add(new Check("disk", "Storage", "Disk space for data and thumbnails", "off", "Unknown", "The free space could not be read.")); }
+            // One check per mapped folder: /data (database, thumbnails) and the photo library are usually
+            // separate mounts, so each gets its own free-space reading.
+            checks.Add(DiskCheck("disk", "Disk space for data and thumbnails", cfg.DataDir, "the database and thumbnail cache"));
+            checks.Add(DiskCheck("disk-photos", "Disk space for photos", cfg.LibraryRoot, "your photos"));
 
             if (!backups.Enabled) checks.Add(new Check("backup", "Storage", "Database backup", "off", "Off", "BACKUP_HOURS is 0, so no snapshots are made.", "/admin/stats"));
             else

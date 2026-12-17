@@ -5,6 +5,7 @@ Newest first. "Needs attention" marks anything an existing user must do when upd
 ## 2.17.1
 
 - **Fixed: the "Disk space for data and thumbnails" check measured the wrong disk.** It read the free space of the container's own disk (on Unraid, the Docker vDisk) instead of the app data folder mapped to `/data` (for example `/mnt/user/appdata/photogallery`). It now measures the disk that really holds the database and thumbnails, and names the folder.
+- **New: Disk space for photos.** The admin overview now has a second check for the photo library folder (`/photos`), since it is usually on a different disk than the app data. Each check names the folder it measured.
 
 ## 2.17.0
 
