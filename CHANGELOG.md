@@ -2,6 +2,10 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.17.1
+
+- **Fixed: the "Disk space for data and thumbnails" check measured the wrong disk.** It read the free space of the container's own disk (on Unraid, the Docker vDisk) instead of the app data folder mapped to `/data` (for example `/mnt/user/appdata/photogallery`). It now measures the disk that really holds the database and thumbnails, and names the folder.
+
 ## 2.17.0
 
 - **Help on every page, like Unraid's.** A round **?** in the header turns on notes that explain what each page, section, setting and button does: a short intro under each page's heading, a note under each setting, and one note under each row of buttons. It covers everything parents see (home page, search, gallery, photo viewer, download and share sheets, player pages) and every admin page. Tap **?** again to hide them. The choice is remembered in the browser, and the photo viewer has its own **?** next to the close button.

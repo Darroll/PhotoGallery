@@ -35,11 +35,14 @@ public static class HealthApi
 
             try
             {
-                var drive = new DriveInfo(Path.GetPathRoot(cfg.DataDir) ?? cfg.DataDir);
+                // On Linux the path root of /data is "/", which is the container's own disk (on Unraid the
+                // Docker vDisk), not the mapped app data folder. DriveInfo with the folder itself asks that
+                // folder's filesystem (statvfs), which is what we want to report.
+                var drive = new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(cfg.DataDir) ?? cfg.DataDir : cfg.DataDir);
                 var free = drive.AvailableFreeSpace; var total = drive.TotalSize;
                 var pct = total > 0 ? (double)free / total * 100 : 100;
                 var status = free < 1L << 30 || pct < 3 ? "bad" : free < 5L << 30 || pct < 10 ? "warn" : "ok";
-                checks.Add(new Check("disk", "Storage", "Disk space for data and thumbnails", status, $"{fmt(free)} free", $"{pct:0}% of {fmt(total)} is free where the database and thumbnail cache live."));
+                checks.Add(new Check("disk", "Storage", "Disk space for data and thumbnails", status, $"{fmt(free)} free", $"{pct:0}% of {fmt(total)} is free on the disk that holds {cfg.DataDir} (the database and thumbnail cache)."));
             }
             catch { checks.Add(new Check("disk", "Storage", "Disk space for data and thumbnails", "off", "Unknown", "The free space could not be read.")); }
 
