@@ -36,6 +36,7 @@ builder.Services.AddSingleton<DescriptionService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DescriptionService>());
 builder.Services.AddScoped<AccessService>();
 builder.Services.AddScoped<Scanner>();
+builder.Services.AddSingleton<GalleryScans>();
 builder.Services.AddHostedService<RescanService>();
 builder.Services.AddHostedService<LinkHealthService>();
 builder.Services.AddSingleton<BackupService>();

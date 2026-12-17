@@ -2,6 +2,12 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.17.2
+
+- **Fixed: subfolders of a gallery were offered as new galleries.** The New gallery list (and the first-run setup) now leaves out every folder inside a gallery's folder, such as the game folders of a tournament gallery, since their photos already show in that gallery. Making a gallery from one of them is refused with the name of the gallery it belongs to.
+- **Create & scan opens the new gallery's settings right away.** The photos are scanned in the background, and the settings page shows "Scanning the folder for photos" until it is done, then the number of photos found. Before, the button waited for the whole scan (or for an automatic rescan that was already running) before going anywhere.
+- **The team in the New gallery form starts as "none selected yet",** even when the preset has a team, so each gallery's team is picked on purpose. Picking the preset's team still uses the preset's jersey.
+
 ## 2.17.1
 
 - **Fixed: the "Disk space for data and thumbnails" check measured the wrong disk.** It read the free space of the container's own disk (on Unraid, the Docker vDisk) instead of the app data folder mapped to `/data` (for example `/mnt/user/appdata/photogallery`). It now measures the disk that really holds the database and thumbnails, and names the folder.
