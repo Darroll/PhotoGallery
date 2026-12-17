@@ -2,6 +2,11 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.17.0
+
+- **Help on every page, like Unraid's.** A round **?** in the header turns on notes that explain what each page, section, setting and button does: a short intro under each page's heading, a note under each setting, and one note under each row of buttons. It covers everything parents see (home page, search, gallery, photo viewer, download and share sheets, player pages) and every admin page. Tap **?** again to hide them. The choice is remembered in the browser, and the photo viewer has its own **?** next to the close button.
+- The help texts are downloaded only when someone turns help on, so the gallery stays as light as before for everyone else.
+
 ## 2.16.0
 
 - **Parents get an email when a game's photos are up.** On the Teams page, each season can pick a group from Groups as its **Parents' emails** list. When a gallery of that season is up (it has photos and none have arrived for 30 minutes, so a long import finishes first), everyone on the list gets one email with the link. Photos added later bring at most one "N more photos" email a day.

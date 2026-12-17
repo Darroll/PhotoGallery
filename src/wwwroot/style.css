@@ -825,3 +825,23 @@ header#top.team-stripe { border-bottom: 4px solid var(--team-2, var(--accent)); 
 .game-inputs.small { margin: 6px 0; }
 .card .meta .game-line { display: flex; justify-content: center; margin: 2px 0; }
 .card .meta .game-line > span { display: inline-block; }
+
+/* ---------- help (the round ? in the header) ---------- */
+.help-toggle { width: 26px; height: 26px; min-height: 0; padding: 0; margin-left: 16px; border-radius: 50%; border: 1.5px solid var(--muted); background: transparent; color: var(--muted);
+  font: 700 14px/1 var(--font); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+.help-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.help-toggle.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.help-note { display: block; margin: 6px 0 12px; padding: 8px 12px; border-left: 3px solid var(--accent); border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 9%, var(--card)); color: var(--fg); font-size: 13px; line-height: 1.45; text-align: left; font-weight: 400; max-width: 760px; }
+.help-note b { font-weight: 650; }
+.help-note.help-page { font-size: 14px; max-width: none; }
+header#top + .help-note { margin: 8px 20px 0; }
+details.section > .help-note { margin: 0 16px 8px; }
+#lightbox .lb-top-btns { display: flex; align-items: center; gap: 8px; flex: none; }
+#lightbox .help-toggle.lb-help { margin: 0; width: 36px; height: 36px; border-color: #888; color: #ddd; background: rgba(40,40,40,.8); }
+#lightbox .help-toggle.lb-help.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+#lightbox .help-note { background: rgba(20,20,20,.92); color: #eee; margin: 6px auto; max-width: 640px; }
+.sheet .help-note { margin: 4px 0 8px; }
+@media (max-width: 700px) { .help-toggle { margin-left: 10px; } header#top + .help-note { margin: 8px 12px 0; } }
+.field + .help-note { margin-left: 182px; }
+@media (max-width: 700px) { .field + .help-note { margin-left: 0; } }

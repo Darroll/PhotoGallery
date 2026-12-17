@@ -37,6 +37,9 @@ function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 3500);
 }
+// A list's own rows, without the help notes that may sit between them while help is on.
+const kids = (el) => [...el.children].filter(c => !c.classList.contains('help-note'));
+function sibling(el, dir) { let s = el; do s = dir < 0 ? s.previousElementSibling : s.nextElementSibling; while (s && s.classList.contains('help-note')); return s; }
 const fmtBytes = (n) => n <= 0 ? '0 KB' : n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const fmtLabels = { png: 'PNG (lossless)', webp: 'WebP (lossless)', tif: 'TIFF (lossless)' };
@@ -530,8 +533,41 @@ function renderHeader() {
       m.admin || !m.sso ? h('a', { href: '/admin', text: 'Admin' }) : null,
       m.sso && m.signedIn ? h('span', { class: 'who', text: m.name || 'Signed in' }) : null,
       m.sso ? (m.signedIn ? h('a', { href: '/auth/logout', text: 'Sign out' }) : h('a', { href: '/auth/login?next=' + next, text: 'Sign in' })) : null,
+      helpButton(),
       themePicker()));
   paintLook();
+}
+
+// ---------- help ----------
+// The round ? turns on notes under every page, section, setting and button that say what it does (like Unraid's help).
+// The texts and the code that places them are in help.js, fetched only when help is turned on. Remembered in this browser.
+const helpKey = 'pg-help';
+let helpScript = null;
+const helpOn = () => { try { return localStorage.getItem(helpKey) === '1'; } catch { return false; } };
+function helpButton(cls) {
+  const on = helpOn();
+  return h('button', { type: 'button', class: 'help-toggle' + (cls ? ' ' + cls : '') + (on ? ' on' : ''), text: '?', 'aria-label': 'Help', 'aria-pressed': on ? 'true' : 'false',
+    title: on ? 'Hide the help notes' : 'Show help: what each page, section and button does', onclick: () => setHelp(!helpOn()) });
+}
+function loadHelp() {
+  return helpScript ||= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = '/help.js' + (assetVersion ? '?v=' + encodeURIComponent(assetVersion) : '');
+    s.onload = resolve;
+    s.onerror = () => { helpScript = null; s.remove(); reject(new Error('help.js did not load')); };
+    document.head.append(s);
+  });
+}
+async function setHelp(on) {
+  try { if (on) localStorage.setItem(helpKey, '1'); else localStorage.removeItem(helpKey); } catch { }
+  document.documentElement.classList.toggle('help-on', on);
+  for (const b of document.querySelectorAll('.help-toggle')) {
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.title = on ? 'Hide the help notes' : 'Show help: what each page, section and button does';
+  }
+  if (!on) { if (window.pgHelp) window.pgHelp.stop(); return; }
+  try { await loadHelp(); } catch { toast('The help could not be loaded. Check your connection and try again.'); return; }
+  if (helpOn()) window.pgHelp.start();
 }
 
 // On gallery cards the game, the date and the location each get their own line.
@@ -1982,7 +2018,7 @@ function openLightbox(index, play, mode = 'push') {
   actions.append(infoA.el);
   actions.append(playA.el);
   root.append(
-    h('div', { class: 'lb-top' }, h('div', { class: 'lb-info' }, title, counter), closeBtn),
+    h('div', { class: 'lb-top' }, h('div', { class: 'lb-info' }, title, counter), h('div', { class: 'lb-top-btns' }, helpButton('lb-help'), closeBtn)),
     h('div', { class: 'lb-main' }, stage, details),
     h('div', { class: 'lb-bottom' }, captionEl, actions, h('div', { class: 'lb-extra' }, speed, fsBtn), adminRow));
   lb = { i: index, timer: null, idle: null, playing: false, lastSeen: null };
@@ -2228,4 +2264,5 @@ function loadAdmin() {
   renderHeader();
   renderFooter();
   route();
+  if (helpOn()) setHelp(true);
 })();
