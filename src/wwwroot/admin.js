@@ -193,7 +193,7 @@ async function viewSetup(app) {
     else if (!all.length) info = [h('p', { text: 'No folders found yet in ' + st.library.path + '. Each folder of photos becomes one gallery. Put a folder of photos in the share you mapped to ' + st.library.path + ' on your server, then check again.' }),
       h('div', { class: 'row' }, again)];
     else info = [h('p', { text: 'The app can read ' + st.library.path + ' and found ' + plural(all.length, 'folder') + '. Each folder can become a gallery:' }),
-      h('ul', { class: 'folder-list' }, all.slice(0, 15).map(f => h('li', { text: f.path + (f.galleryTitle ? ' (already the gallery "' + f.galleryTitle + '")' : '') }))),
+      h('ul', { class: 'folder-list' }, all.slice(0, 15).map(f => h('li', { text: f.path + (f.galleryTitle ? (f.inside ? ' (part of the gallery "' : ' (already the gallery "') + f.galleryTitle + '")' : '') }))),
       all.length > 15 ? h('p', { class: 'muted', text: 'and ' + (all.length - 15) + ' more.' }) : null];
     return [...info, nav({ label: free.length ? 'Next' : 'Next' })];
   };
@@ -399,7 +399,7 @@ function newGalleryPanel(folders, presets, teams = []) {
   const summary = h('div', { class: 'muted' });
   // the team in the photos and the jersey it wore, so automatic player tagging reads the right colours from the first check
   const teamSel = teams.length ? h('select', { 'aria-label': 'Team in this gallery' },
-    h('option', { value: '', text: 'No team (players not tagged)' }), teams.map(t => h('option', { value: t.id, text: t.fullName || t.name }))) : null;
+    h('option', { value: '', text: 'Team: none selected yet', selected: true }), teams.map(t => h('option', { value: t.id, text: t.fullName || t.name }))) : null;
   const kitSel = h('select', { 'aria-label': 'Jersey the team wore', hidden: true });
   const kitLabel = k => k.name === k.description ? k.name : `${k.name}: ${k.description}`;
   const fillKits = (want) => {
@@ -413,21 +413,28 @@ function newGalleryPanel(folders, presets, teams = []) {
       cur && !named ? h('option', { value: cur, text: 'Jersey: ' + cur.split(/[:\n]/)[0].trim(), selected: true }) : null);
     kitSel.hidden = !t;
   };
-  if (teamSel) teamSel.addEventListener('change', () => fillKits(''));
+  let teamPicked = false;
+  if (teamSel) teamSel.addEventListener('change', () => {
+    teamPicked = true;
+    const p = preset && items.find(x => x.id === preset.value);
+    fillKits(p && String(p.teamId) === teamSel.value ? p.teamKit : '');
+  });
   const syncPreset = () => {
     const p = preset && items.find(x => x.id === preset.value);
     if (p) vis.value = String(p.visibility);
-    if (teamSel) { teamSel.value = p && p.teamId != null && teams.some(t => t.id === p.teamId) ? String(p.teamId) : ''; fillKits(p && teamSel.value ? p.teamKit : ''); }
+    // the team starts unselected whatever the preset says, so each gallery's team is a choice made for it (the preset's jersey still applies once that team is picked)
+    if (teamSel && !teamPicked) { teamSel.value = ''; fillKits(''); }
     summary.textContent = p ? presetSummary(p) : '';
   };
   if (preset) { preset.addEventListener('change', syncPreset); syncPreset(); }
   const body = () => ({ title: title.value, folder: folder.value, visibility: Number(vis.value), presetId: preset ? preset.value : '',
-    team: teamSel ? { id: teamSel.value ? Number(teamSel.value) : null, kit: teamSel.value ? kitSel.value : '' } : null });
+    team: teamSel ? { id: teamSel.value ? Number(teamSel.value) : null, kit: teamSel.value ? kitSel.value : '' } : null, scanLater: true });
   return h('div', { class: 'panel' }, h('h3', { text: 'New gallery from a library folder' }),
     h('div', { class: 'row' }, title, folder, preset, teamSel, kitSel, vis,
       h('button', { class: 'primary', text: 'Create & scan', onclick: async () => {
-        out.textContent = 'Scanning...';
+        out.textContent = 'Creating...';
         const r = await api('/api/admin/galleries', { method: 'POST', body: body() });
+        // straight to the new gallery's settings; its photos are scanned in the background and that page shows the progress
         if (r.ok) go('/admin/galleries/' + r.data.gallery.id); else out.textContent = typeof r.data === 'string' ? r.data : 'Failed';
       } }), out),
     summary,
@@ -2240,11 +2247,36 @@ async function viewGallerySettings(app, id) {
     else status.textContent = (typeof r.data === 'string' && r.data && r.data.length < 300 ? r.data : (r.data && r.data.title) || `Save failed (error ${r.status})`);
   };
 
+  // a gallery just made with the New gallery form: its first scan runs in the background, so say so until it is done
+  const countsP = h('p', { class: 'muted counts', text: countsLine(g) });
+  const firstScanNote = h('p', { class: 'first-scan', hidden: true });
+  let sawScan = false;
+  const watchFirstScan = async () => {
+    const r = await api(`/api/admin/galleries/${g.id}/first-scan`);
+    if (!r.ok) return;
+    const st = r.data;
+    if (st.running) {
+      sawScan = true;
+      firstScanNote.hidden = false;
+      firstScanNote.textContent = 'Scanning the folder for photos. You can change the settings while it runs.';
+      setTimeout(() => { if (firstScanNote.isConnected) watchFirstScan(); }, 1500);
+    } else if (st.error) {
+      firstScanNote.hidden = false; firstScanNote.textContent = st.error + ' Use Rescan folder now under General to try again.';
+    } else if (st.result) {
+      if (sawScan) firstScanNote.textContent = `Scan done: found ${st.result.total} photo${st.result.total === 1 ? '' : 's'}.`;
+      if (sawScan || st.result.total !== g.count) {
+        const fresh = await api('/api/admin/galleries');
+        const now = fresh.ok && fresh.data.find(x => x.id === g.id);
+        if (now) countsP.textContent = countsLine(now);
+      }
+    }
+  };
+  watchFirstScan();
   app.append(
     h('div', { class: 'toolbar' }, h('a', { class: 'btn', href: '/admin/galleries', text: '\u2190 All galleries' }), h('h1', { text: g.title }), h('span', { class: 'grow' }),
       h('a', { class: 'btn', href: '/admin/stats?gallery=' + g.id, text: 'Statistics' }),
       h('a', { class: 'btn', href: '/g/' + encodeURIComponent(g.slug), text: 'View gallery' })),
-    h('p', { class: 'muted counts', text: countsLine(g) }),
+    countsP, firstScanNote,
     general, access, await parentMailSection(g), downloads, wmUp, favSection, commentSection, playersSection, raw, await presetSection(g, () => dirty),
     h('div', { class: 'savebar' }, saveBtn, status));
 }

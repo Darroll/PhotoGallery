@@ -19,7 +19,7 @@ public static class AdminApi
         string? Password, bool? AllowDownload, bool? AllowRaw, bool? AllowZip, bool? AllowGuestUpload, bool? AllowLikes, bool? ShowLikeCounts, bool? AllowComments, bool? AllowFeedback,
         bool? WatermarkView, bool? WatermarkDownload, RawMatch? RawMatchMode,
         bool? HideRawOnly, GallerySort? SortMode, bool? SortDesc, string? EventDate, string? Location,
-        string? AllowedSizes, string? AllowedFormats, string? ExpiresAt, List<LinkItem>? FootageLinks, List<SectionItem>? Sections, string? EventEndDate, CoverMode? CoverMode, string? PresetId = null, string? Season = null, GalleryTeamChoice? Team = null, GalleryLayout? Layout = null, GalleryRules.GameInfo? Game = null);
+        string? AllowedSizes, string? AllowedFormats, string? ExpiresAt, List<LinkItem>? FootageLinks, List<SectionItem>? Sections, string? EventEndDate, CoverMode? CoverMode, string? PresetId = null, string? Season = null, GalleryTeamChoice? Team = null, GalleryLayout? Layout = null, GalleryRules.GameInfo? Game = null, bool? ScanLater = null);
     /// <summary>The team in a new gallery and the jersey it wore (a jersey set's name, or empty for any of them). Id null means no team.</summary>
     record GalleryTeamChoice(int? Id, string? Kit);
     record SectionItem(string? Folder, string? Title, List<LinkItem>? Links, GalleryRules.GameInfo? Game = null);
@@ -143,8 +143,16 @@ public static class AdminApi
 
         secured.MapGet("/folders", async (AppConfig cfg, AppDb db) =>
         {
-            var taken = (await db.Galleries.Select(x => new { x.Id, x.Title, x.Folder }).ToListAsync())
-                .GroupBy(x => x.Folder, StringComparer.OrdinalIgnoreCase).ToDictionary(x => x.Key, x => x.First(), StringComparer.OrdinalIgnoreCase);
+            var galleries = await db.Galleries.Select(x => new { x.Id, x.Title, x.Folder }).ToListAsync();
+            var taken = galleries.GroupBy(x => x.Folder, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(x => x.Key, x => (x.First().Id, x.First().Title), StringComparer.OrdinalIgnoreCase);
+            ((int Id, string Title)? owner, bool inside) OwnerOf(string rel)
+            {
+                if (taken.TryGetValue(rel, out var own)) return (own, false);
+                for (var cut = rel.LastIndexOf('/'); cut > 0; cut = rel.LastIndexOf('/', cut - 1))
+                    if (taken.TryGetValue(rel[..cut], out var up)) return (up, true);
+                return (null, false);
+            }
             var result = new List<object>();
             if (!Directory.Exists(cfg.LibraryRoot)) return Results.Ok(result);
             void Walk(string dir, int depth)
@@ -153,8 +161,9 @@ public static class AdminApi
                 {
                     if (Scanner.IsHidden(Path.GetFileName(d))) continue;
                     var rel = cfg.Rel(d);
-                    taken.TryGetValue(rel, out var owner);
-                    result.Add(new { path = rel, galleryId = owner?.Id, galleryTitle = owner?.Title });
+                    // a subfolder of a gallery's folder is already part of that gallery (its photos and sections), so it is not free either
+                    var (owner, inside) = OwnerOf(rel);
+                    result.Add(new { path = rel, galleryId = owner?.Id, galleryTitle = owner?.Title, inside });
                     if (depth < 2) Walk(d, depth + 1);
                 }
             }
@@ -290,7 +299,7 @@ public static class AdminApi
         secured.MapGet("/settings/home",(SettingsService settings) => Results.Ok(settings.Home));
         secured.MapPut("/settings/home", (HomeSettings input, SettingsService settings) => Results.Ok(settings.SetHome(input)));
 
-        secured.MapPost("/galleries", async (GalleryInput input, AppDb db, AppConfig cfg, Scanner scanner, SettingsService settings, PlayerTagJobs players) =>
+        secured.MapPost("/galleries", async (GalleryInput input, AppDb db, AppConfig cfg, Scanner scanner, SettingsService settings, PlayerTagJobs players, GalleryScans firstScans) =>
         {
             if (string.IsNullOrWhiteSpace(input.Title)) return Results.BadRequest("Title required");
             var wanted = input.Title.Trim().ToLower();
@@ -300,6 +309,10 @@ public static class AdminApi
             var newFolder = cfg.Rel(dir);
             var owner = await db.Galleries.Where(x => x.Folder.ToLower() == newFolder.ToLower()).Select(x => x.Title).FirstOrDefaultAsync();
             if (owner != null) return Results.BadRequest($"That folder already belongs to the gallery \"{owner}\"");
+            // a folder inside another gallery's folder: its photos already show in that gallery
+            var parentOwner = (await db.Galleries.Select(x => new { x.Title, x.Folder }).ToListAsync())
+                .FirstOrDefault(x => x.Folder.Length > 0 && newFolder.StartsWith(x.Folder + "/", StringComparison.OrdinalIgnoreCase));
+            if (parentOwner != null) return Results.BadRequest($"That folder is inside the folder of the gallery \"{parentOwner.Title}\", so its photos already show there");
 
             var baseSlug = Slugify(string.IsNullOrWhiteSpace(input.Slug) ? input.Title : input.Slug);
             var slug = baseSlug;
@@ -334,6 +347,12 @@ public static class AdminApi
             db.Galleries.Add(g);
             await db.SaveChangesAsync();
             if (preset != null) await GalleryPresets.ApplyLinksAsync(db, preset, g);
+            // the New gallery form opens the settings straight away and the scan runs behind it (its page shows the progress)
+            if (input.ScanLater == true)
+            {
+                firstScans.StartFirstScan(g.Id);
+                return Results.Ok(new { gallery = Dto(g, 0, 0, 0, settings.Home.Seasons, await TeamSeasonAsync(db, g)), scanning = true });
+            }
             var scan = await scanner.ScanAsync(db, g);
             await Subscribers.NewGalleryAsync(db, settings, g);
             if (g.TeamId != null) await players.AutoStartAsync(db, g, settings.Vision);
@@ -354,6 +373,9 @@ public static class AdminApi
                 {
                     var owner = await db.Galleries.Where(x => x.Id != g.Id && x.Folder.ToLower() == rel.ToLower()).Select(x => x.Title).FirstOrDefaultAsync();
                     if (owner != null) return Results.BadRequest($"That folder already belongs to the gallery \"{owner}\"");
+                    var parentOwner = (await db.Galleries.Where(x => x.Id != g.Id).Select(x => new { x.Title, x.Folder }).ToListAsync())
+                        .FirstOrDefault(x => x.Folder.Length > 0 && rel.StartsWith(x.Folder + "/", StringComparison.OrdinalIgnoreCase));
+                    if (parentOwner != null) return Results.BadRequest($"That folder is inside the folder of the gallery \"{parentOwner.Title}\", so its photos already show there");
                     g.Folder = rel;
                     folderChanged = true;
                 }
@@ -469,6 +491,14 @@ public static class AdminApi
             if (g == null) return Results.NotFound();
             try { var r = await scanner.ScanAsync(db, g); await Subscribers.NewPhotosAsync(db, settings, g, r.Added); return Results.Ok(r); }
             catch (DirectoryNotFoundException e) { return Results.BadRequest(e.Message); }
+        });
+
+        // How the first scan of a gallery made with "scan later" is going: running, done (with what it found) or failed.
+        // Not running and no result: no such scan since the app started.
+        secured.MapGet("/galleries/{id:int}/first-scan", (int id, GalleryScans firstScans) =>
+        {
+            var st = firstScans.Get(id);
+            return Results.Ok(new { running = st?.Running ?? false, result = st?.Result, error = st?.Error });
         });
 
         // The sub folders of the gallery folder that hold photos, in natural order (Game 2 before Game 10), for setting up sections.

@@ -163,6 +163,7 @@ details.section[open] > summary::before { transform: rotate(90deg); }
 .card .meta b, .card .meta span { display: block; }
 .card .meta b { font-size: 16px; }
 .counts { margin: -6px 0 14px; font-size: 14px; }
+.first-scan { margin: -6px 0 14px; padding: 8px 12px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--radius-sm); font-size: 14px; }
 .gal-move { display: flex; flex-direction: column; gap: 4px; flex: none; }
 .gal-move button { padding: 2px 8px; line-height: 1.2; font-size: 11px; }
 

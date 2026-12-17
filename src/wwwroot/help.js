@@ -69,7 +69,7 @@
     'admin-overview:security': 'Wrong password attempts and how the site is reached from the internet.',
     'admin-overview:activity': 'Visits, automatic captions and update checks.',
     // admin galleries
-    'new gallery from a library folder': 'Pick a folder from the photo library to turn it into a gallery. New folders show up here after they are added to the library.',
+    'new gallery from a library folder': 'Pick a folder from the photo library to turn it into a gallery. Folders that already belong to a gallery, and the subfolders inside them, are not listed. Pick the team for this gallery (it starts with none). Create & scan opens the new gallery\'s settings while its photos are scanned in the background.',
     // gallery settings
     'general': 'The gallery\'s name, address, dates, game, season, tags, videos, sections, photo order, layout, cover and folder.',
     'access sharing': 'Who can open the gallery: everyone, only people with the link, a password, or listed people. Share links let you hand out a link that can expire or run out.',

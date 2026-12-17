@@ -65,6 +65,35 @@ public class AdminTests(LiveApp app) : IClassFixture<LiveApp>
         Assert.True(errors.Count == 0, string.Join("\n", errors));
     }
 
+    [Fact]
+    public async Task Create_and_scan_opens_the_new_gallerys_settings()
+    {
+        // a gallery whose folder has a game subfolder: that subfolder is not offered
+        var cup = app.NewFolder(1);
+        Directory.CreateDirectory(Path.Combine(app.Library, cup, "Game_1"));
+        TestImages.Write(Path.Combine(app.Library, cup, "Game_1", "x.jpg"), 400, 300, 80);
+        await AppFactory.GalleryAsync(await app.AdminAsync(), "Cup " + cup, cup);
+        await app.TeamGalleryAsync("Has a team");   // there is a team to choose from
+
+        var folder = app.NewFolder(2);
+        var errors = new List<string>();
+        var page = await SignedInAsync(errors);
+        await page.GotoAsync("/admin/galleries");
+        var panel = page.Locator(".panel").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "New gallery from a library folder" }) });
+        await Assertions.Expect(panel.Locator("select").First.Locator("option", new() { HasText = folder })).ToHaveCountAsync(1);
+        var folders = await panel.Locator("select").First.Locator("option").AllTextContentsAsync();
+        Assert.DoesNotContain(cup + "/Game_1", folders);
+        Assert.DoesNotContain(cup, folders);
+        await Assertions.Expect(panel.GetByLabel("Team in this gallery")).ToHaveValueAsync("");
+        await panel.Locator("select").First.SelectOptionAsync(folder);
+        await panel.GetByPlaceholder("Gallery title").FillAsync("Made " + folder);
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Create & scan" }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/admin/galleries/\d+$"));
+        await Assertions.Expect(page.Locator(".savebar button")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".counts")).ToContainTextAsync("2 photos");
+        Assert.True(errors.Count == 0, string.Join("\n", errors));
+    }
+
     static async Task Shot(ILocator el, string name)
     {
         var dir = Environment.GetEnvironmentVariable("PG_SHOTS");
