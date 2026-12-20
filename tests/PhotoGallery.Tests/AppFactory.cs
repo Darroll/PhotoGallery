@@ -80,6 +80,13 @@ public class AppFactory : WebApplicationFactory<Program>
         return admin;
     }
 
+    /// <summary>The admin session cookie ("pg_session=..."), for a browser test that should not spend one of the rate-limited password sign-ins.</summary>
+    public async Task<string> AdminCookieAsync()
+    {
+        await AdminAsync();
+        return adminCookie!;
+    }
+
     /// <summary>A new library folder with n small JPEGs (a.jpg, b.jpg, ...), named uniquely so each gallery gets its own.</summary>
     public string NewFolder(int n = 1)
     {

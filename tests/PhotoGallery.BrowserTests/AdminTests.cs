@@ -214,7 +214,10 @@ public class AdminTests(LiveApp app) : IClassFixture<LiveApp>
         var g = (await r.ReadAsync()).GetProperty("gallery");
         var (id, slug) = (g.GetProperty("id").GetInt32(), g.GetProperty("slug").GetString()!);
         var errors = new List<string>();
-        var page = await SignedInAsync(errors);
+        // signed in with the session cookie: the password form allows only 8 sign-ins a minute, and this class already uses them
+        var page = await app.DesktopAsync(errors);
+        var cookie = (await app.AdminCookieAsync()).Split('=', 2);
+        await page.Context.AddCookiesAsync([new Cookie { Name = cookie[0], Value = cookie[1], Url = app.BaseUrl }]);
         await page.GotoAsync($"/admin/galleries/{id}#bursts");
         await page.GetByRole(AriaRole.Button, new() { Name = "Find bursts" }).ClickAsync();
         var burst = page.Locator(".burst").First;
