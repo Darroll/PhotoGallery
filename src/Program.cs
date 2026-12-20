@@ -216,6 +216,7 @@ PresetApi.Map(app);
 GroupApi.Map(app);
 ParentMailApi.Map(app);
 BurstApi.Map(app);
+SlideshowApi.Map(app);
 
 app.Run();
 

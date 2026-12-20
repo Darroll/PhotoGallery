@@ -2,6 +2,11 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.20.0
+
+- **New slideshow, made for the team party.** **▶ Slideshow** in a gallery now plays full screen with a soft fade between photos and a slow drift on each one, over and over until you close it, and keeps the TV or laptop from going to sleep. It plays the gallery's **curated photos** (the edited ones; an unedited RAW frame only where a game has nothing edited yet), every section in order, or only the player you picked. The game's name, opponent, score, date and section show in the corner as each game starts, then fade. Move the mouse or tap for the controls: previous, pause, next, time per photo (3 to 20 seconds), **Shuffle**, **Motion** and **Close**. Keys: space pauses, the arrows step, S shuffles, F full screen, Esc closes. Your choices are remembered on that device. The Play button inside the photo viewer still works as before.
+- **Team slideshow.** On the home page, pick a team and press **▶ Team slideshow** to play the curated photos of every game of that team, oldest game first. Each season heading has its own **▶ Slideshow** for just that season (the end-of-season party). With only one team on the site the button shows without picking. Only public, unexpired galleries are played, even when you are signed in as the admin, so a show on a shared screen never puts a private gallery up.
+
 ## 2.19.0
 
 Includes 2.18.0 (burst culler).

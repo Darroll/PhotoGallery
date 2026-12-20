@@ -160,7 +160,8 @@
     'show one season': 'Show only the photos from one season.',
 
     // ---- gallery page
-    'slideshow': 'Plays the photos one after another, full screen. Change the time per photo in the viewer.',
+    'slideshow': 'Plays the curated (edited) photos full screen with a soft fade, over and over, and keeps the screen awake. In a gallery it plays every section, or only the player you picked. On the home page it plays that season of the team. Move the mouse or tap for the controls: pause, time per photo, shuffle, motion and close. Space pauses, the arrow keys step, Esc closes.',
+    'team slideshow': 'Plays the curated photos of every game of this team, oldest game first, full screen. The game\'s name and score show in the corner as each game starts. Only public galleries are played. Good on a TV at the team party.',
     'select': 'Pick several photos to download or save together. Tap photos to tick them, then use the bar at the bottom.',
     'favorites': 'Show only the photos you hearted. Hearts are kept in this browser.',
     'most liked': 'Show the photos visitors hearted most first.',
