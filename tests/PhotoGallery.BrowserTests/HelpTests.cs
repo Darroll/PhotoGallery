@@ -18,7 +18,7 @@ public class HelpTests(LiveApp app) : IClassFixture<LiveApp>
 
         await page.Locator("header .help-toggle").ClickAsync();
         await Assertions.Expect(page.Locator(".help-note.help-page")).ToContainTextAsync("A gallery holds the photos");
-        await Assertions.Expect(page.Locator(".help-note", new() { HasText = "Plays the photos one after another" })).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".help-note", new() { HasText = "Plays the curated (edited) photos full screen" })).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator(".help-note", new() { HasText = "Tap a player's number" })).ToBeVisibleAsync();
 
         // remembered: on again after a reload, and in the photo viewer
