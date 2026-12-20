@@ -215,6 +215,7 @@ FaceSearchApi.Map(app);
 PresetApi.Map(app);
 GroupApi.Map(app);
 ParentMailApi.Map(app);
+BurstApi.Map(app);
 
 app.Run();
 

@@ -49,14 +49,14 @@ public static class AdminApi
         catch { return null; }
     }
 
-    static object Dto(Gallery g, int count, int pending, int rawOnly = 0, string seasons = "fall-spring", string? teamSeason = null) => new
+    static object Dto(Gallery g, int count, int pending, int rawOnly = 0, string seasons = "fall-spring", string? teamSeason = null, int setAside = 0) => new
     {
         g.Id, g.Slug, g.Title, g.Description, g.Folder, g.Visibility,
         hasPassword = !string.IsNullOrEmpty(g.PasswordHash),
         g.AllowDownload, g.AllowRaw, g.AllowZip, g.AllowGuestUpload, g.AllowLikes, g.ShowLikeCounts, g.AllowComments, g.AllowFeedback, g.WatermarkView, g.WatermarkDownload,
         rawMatchMode = g.RawMatchMode, hideRawOnly = g.HideRawOnly, sortMode = g.SortMode, sortDesc = g.SortDesc, layout = g.Layout,
         eventDate = g.EventDate, eventEndDate = g.EventEndDate, coverMode = g.CoverMode, g.Location, game = GalleryRules.GameOut(GalleryRules.GameOf(g)), season = g.Season, autoSeason = GalleryRules.DefaultSeason(g, seasons, teamSeason), seasonShown = GalleryRules.SeasonOf(g, seasons, teamSeason), teamId = g.TeamId, g.AllowedSizes, g.AllowedFormats, expiresAt = g.ExpiresAt,
-        footageLinks = GalleryRules.Links(g).Select(l => new { l.Label, l.Url, category = GalleryRules.CategoryOf(l), button = GalleryRules.ButtonOf(l), l.Note }), cover = g.CoverPhotoId, count, pending, rawOnly,
+        footageLinks = GalleryRules.Links(g).Select(l => new { l.Label, l.Url, category = GalleryRules.CategoryOf(l), button = GalleryRules.ButtonOf(l), l.Note }), cover = g.CoverPhotoId, count, pending, rawOnly, setAside,
         sections = GalleryRules.Sections(g).Select(s => new { s.Folder, s.Title, links = (s.Links ?? new()).Select(l => new { l.Label, l.Url, category = GalleryRules.CategoryOf(l), button = GalleryRules.ButtonOf(l), l.Note }), game = GalleryRules.GameOut(s.Game) })
     };
 
@@ -177,13 +177,14 @@ public static class AdminApi
             {
                 g,
                 count = g.Photos.Count(p => p.Approved),
-                pending = g.Photos.Count(p => !p.Approved),
+                pending = g.Photos.Count(p => !p.Approved && !p.Culled),
+                setAside = g.Photos.Count(p => p.Culled),
                 rawOnly = g.Photos.Count(p => p.Approved && p.RawRelPath != null && p.RawRelPath == p.RelPath)
             }).ToListAsync();
             var byId = rows.ToDictionary(r => r.g.Id);
             var teamSeasons = await db.Teams.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Season);
             return Results.Ok(GalleryRules.OrderGalleries(rows.Select(r => r.g), settings.Home.Order)
-                .Select(g => Dto(g, byId[g.Id].count, byId[g.Id].pending, byId[g.Id].rawOnly, settings.Home.Seasons, g.TeamId is { } t ? teamSeasons.GetValueOrDefault(t) : null)));
+                .Select(g => Dto(g, byId[g.Id].count, byId[g.Id].pending, byId[g.Id].rawOnly, settings.Home.Seasons, g.TeamId is { } t ? teamSeasons.GetValueOrDefault(t) : null, byId[g.Id].setAside)));
         });
 
         // manual gallery order: swap a gallery with its neighbour
@@ -461,7 +462,7 @@ public static class AdminApi
                 await db.SaveChangesAsync();
                 await scanner.ScanAsync(db, g);
             }
-            return Results.Ok(Dto(g, await db.Photos.CountAsync(p => p.GalleryId == id && p.Approved), await db.Photos.CountAsync(p => p.GalleryId == id && !p.Approved), await db.Photos.CountAsync(p => p.GalleryId == id && p.Approved && p.RawRelPath != null && p.RawRelPath == p.RelPath), settings.Home.Seasons, await TeamSeasonAsync(db, g)));
+            return Results.Ok(Dto(g, await db.Photos.CountAsync(p => p.GalleryId == id && p.Approved), await db.Photos.CountAsync(p => p.GalleryId == id && !p.Approved && !p.Culled), await db.Photos.CountAsync(p => p.GalleryId == id && p.Approved && p.RawRelPath != null && p.RawRelPath == p.RelPath), settings.Home.Seasons, await TeamSeasonAsync(db, g), await db.Photos.CountAsync(p => p.GalleryId == id && p.Culled)));
         });
 
         // Removes the gallery and cached derivatives. Original files in the library are never touched.
@@ -622,6 +623,7 @@ public static class AdminApi
             var p = await db.Photos.FindAsync(id);
             if (p == null) return Results.NotFound();
             p.Approved = true;
+            p.Culled = false;
             await db.SaveChangesAsync();
             if (await db.Galleries.FindAsync(p.GalleryId) is { } pg) await players.AutoStartAsync(db, pg, settings.Vision);
             return Results.NoContent();

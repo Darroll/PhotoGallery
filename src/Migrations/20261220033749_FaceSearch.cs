@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace PhotoGallery.Migrations;
 
 /// <inheritdoc />
-public partial class _20261220032805_FaceSearch : Migration
+public partial class _20261220033749_FaceSearch : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

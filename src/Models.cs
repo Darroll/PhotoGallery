@@ -148,6 +148,18 @@ public class Photo
     /// <summary>Failed tries at writing the description since the last one that worked; after a few it waits until the photo changes or you ask again.</summary>
     public int DescriptionAttempts { get; set; }
     public DateTime? DescribedAt { get; set; }
+    /// <summary>Set aside by the burst culler: a near-identical shot of a burst whose best frame is kept. It is hidden from
+    /// visitors the same way an unapproved photo is (<see cref="Approved"/> is false while this is true) and comes back
+    /// with Bring back. See <see cref="BurstCuller"/>.</summary>
+    public bool Culled { get; set; }
+    /// <summary>You kept this photo of a burst on purpose (Bring back, or Keep all), so automatic burst culling leaves it alone.</summary>
+    public bool BurstKept { get; set; }
+    /// <summary>A 64-bit difference hash of the picture, for telling near-identical shots apart. Null until the burst culler has looked.</summary>
+    public long? BurstHash { get; set; }
+    /// <summary>How sharp the picture is (variance of the Laplacian on a small copy); higher is sharper. Null until the burst culler has looked.</summary>
+    public double? Sharpness { get; set; }
+    /// <summary>The source file's write time when <see cref="BurstHash"/> was worked out, so an edited file is looked at again.</summary>
+    public long BurstStamp { get; set; }
     public bool RawOnly => RawRelPath != null && RawRelPath == RelPath;
 }
 

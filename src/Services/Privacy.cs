@@ -25,6 +25,7 @@ public class PrivacySettings
         - Visitor statistics (if switched on). Page and download counts with the network address, an approximate country, the browser type and an anonymous number kept in a cookie. They are deleted automatically after the retention period the owner chose.
         - Email alerts (if you subscribed). Your email address, until you unsubscribe with the link in any message.
         - Guest uploads and caption suggestions (if you used them). The name you gave and what you sent.
+        - Face search (if the owner switched it on). Face prints worked out on this server from team photos, and for parents who use it, which child they search for and the face they picked. Its own policy, shown before anyone uses it, explains it in full.
 
         Cookies
         This site uses only cookies it needs: a sign-in cookie, and an anonymous visitor number for likes and statistics. There are no advertising or tracking cookies, and nothing is loaded from advertisers. Videos that the owner embedded load from YouTube when you play them.
