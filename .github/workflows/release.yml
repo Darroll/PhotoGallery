@@ -22,7 +22,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
-      DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
+      DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE || secrets.DOCKERHUB_IMAGE }}
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     steps:
@@ -63,7 +63,7 @@ jobs:
             images="$images docker.io/$DOCKERHUB_IMAGE"
             echo "hub=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Docker Hub is not set up (DOCKERHUB_IMAGE variable, DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets); publishing to ghcr only."
+            echo "::warning::Docker Hub is not set up (DOCKERHUB_IMAGE variable or secret, DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets); publishing to ghcr only."
           fi
           {
             echo "list<<EOF"
