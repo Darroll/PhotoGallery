@@ -126,7 +126,7 @@ public static class PublicApi
             var favoriteIds = await Likes.Mine(db, vid, Likes.IdentityKey(ctx)).AsNoTracking().Where(f => f.GalleryId == g.Id).Select(f => f.PhotoId).Distinct().ToListAsync();
             var favoriteName = vid == "" ? "" : await db.FavoriteOwners.AsNoTracking().Where(o => o.GalleryId == g.Id && o.VisitorId == vid).Select(o => o.Name).FirstOrDefaultAsync() ?? "";
             var hiddenCover = GalleryRules.HiddenCoverId(g);
-            var photos = await db.Photos.Where(p => p.GalleryId == g.Id && p.Id != hiddenCover && (p.Approved || admin))
+            var photos = await db.Photos.Where(p => p.GalleryId == g.Id && p.Id != hiddenCover && (p.Approved || (admin && !p.Culled)))
                 .Select(p => new { p.Id, p.RelPath, w = p.Width, h = p.Height, p.Name, raw = p.RawRelPath != null, rawOnly = p.RawRelPath != null && p.RawRelPath == p.RelPath, taken = p.TakenAt, added = p.AddedAt, p.Approved, p.Caption, p.AltText, p.CommentsOff, p.Description, p.DescriptionSource, p.DescriptionNotes })
                 .ToListAsync();
             photos = GalleryRules.Sort(photos, g, x => x.taken, x => x.Name, x => x.added);
@@ -394,7 +394,7 @@ public static class PublicApi
             if (!await LicenseGate.AcceptedAsync(ctx, db, settings)) return LicenseGate.Required();
 
             var hiddenCover = GalleryRules.HiddenCoverId(g);
-            var photos = await db.Photos.Where(p => p.GalleryId == g.Id && p.Id != hiddenCover && (p.Approved || a.Admin)).ToListAsync();
+            var photos = await db.Photos.Where(p => p.GalleryId == g.Id && p.Id != hiddenCover && (p.Approved || (a.Admin && !p.Culled))).ToListAsync();
             var all = photos;
             if (input.Ids is { Count: > 0 })
             {
@@ -473,7 +473,7 @@ public static class PublicApi
             var includeRaw = raw == true && (a.Admin || (g.AllowRaw && !wmLock));
 
             var hiddenCover = GalleryRules.HiddenCoverId(g);
-            var photos = await db.Photos.Where(p => p.GalleryId == g.Id && p.Id != hiddenCover && (p.Approved || a.Admin))
+            var photos = await db.Photos.Where(p => p.GalleryId == g.Id && p.Id != hiddenCover && (p.Approved || (a.Admin && !p.Culled)))
                 .ToListAsync();
             var all = photos;
             if (!string.IsNullOrEmpty(ids))
@@ -566,7 +566,7 @@ public static class PublicApi
 
             if (!a.Admin)
             {
-                var pending = await db.Photos.CountAsync(p => p.GalleryId == g.Id && !p.Approved);
+                var pending = await db.Photos.CountAsync(p => p.GalleryId == g.Id && !p.Approved && !p.Culled);
                 if (pending >= cfg.MaxPendingPerGallery) return Results.StatusCode(429);
             }
 

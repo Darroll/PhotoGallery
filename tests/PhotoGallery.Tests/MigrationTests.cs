@@ -240,6 +240,8 @@ public class MigrationTests : IDisposable
         foreach (var c in new[] { "AnnouncedAt", "AnnouncedPhotos", "EmailParents" })
             db.Database.ExecuteSqlRaw($"ALTER TABLE \"Galleries\" DROP COLUMN \"{c}\"");
         db.Database.ExecuteSqlRaw("DROP TABLE \"MailRecipients\"");
+        foreach (var c in new[] { "BurstHash", "BurstKept", "BurstStamp", "Culled", "Sharpness" })
+            db.Database.ExecuteSqlRaw($"ALTER TABLE \"Photos\" DROP COLUMN \"{c}\"");
     }
 
     [Fact]

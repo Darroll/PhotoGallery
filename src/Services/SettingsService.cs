@@ -88,6 +88,7 @@ class AppSettings
     public VisionSettings Vision { get; set; } = new();
     public FollowSettings Follow { get; set; } = new();
     public PresetSettings Presets { get; set; } = new();
+    public BurstSettings Bursts { get; set; } = new();
 }
 
 /// <summary>App-level settings kept in DATA_DIR/settings.json (editable from the admin Settings page).</summary>
@@ -337,6 +338,21 @@ public class SettingsService
         }
     }
 
+    public BurstSettings Bursts
+    {
+        get { lock (gate) return (data.Bursts ?? new()).Sanitized(); }
+    }
+
+    public BurstSettings SetBursts(BurstSettings s)
+    {
+        lock (gate)
+        {
+            data.Bursts = s.Sanitized();
+            Save();
+            return data.Bursts.Sanitized();
+        }
+    }
+
     public PresetSettings Presets
     {
         get { lock (gate) return (data.Presets ?? new()).Sanitized(); }
@@ -412,6 +428,7 @@ public class SettingsService
                 if (Has("Privacy")) data.Privacy = incoming.Privacy.Sanitized();
                 if (Has("Presets")) data.Presets = (incoming.Presets ?? new()).Sanitized();
                 if (Has("Follow")) data.Follow = (incoming.Follow ?? new()).Sanitized();
+                if (Has("Bursts")) data.Bursts = (incoming.Bursts ?? new()).Sanitized();
                 if (Has("Vision")) data.Vision = (incoming.Vision ?? new()).Sanitized(appCfg.CaptionUrl).WithStoredKeys((data.Vision ?? new()).Sanitized(appCfg.CaptionUrl));
                 if (Has("Sso"))
                 {

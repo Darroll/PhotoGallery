@@ -2,6 +2,12 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.18.0
+
+- **Burst culler: keep the best shot of each burst.** Each gallery's settings have a new **Bursts** section. **Find bursts** groups shots taken a moment apart that look nearly the same, suggests the sharpest one to keep, and lets you click any photo to switch it between Keep and Set aside before you save. Set-aside photos are hidden from visitors everywhere (gallery, slideshow, ZIPs, counts, player pages and emails), skipped by the player check and descriptions, and can be brought back one by one or all at once. Your files are never touched.
+- **Settings, Bursts** sets how it works for the whole site: the longest pause between shots of one burst (2 seconds), how alike shots must look (strict, normal, loose), which shot to keep (sharpest, first or middle), how many to keep (1 to 5), whether photos with hearts or comments are always kept (on), and whether to set burst extras aside by itself after each scan (off, so nothing is hidden until you review it). The section can be switched off.
+- Edited photos always win over unedited RAW frames of the same burst, the gallery's cover is always kept, and a photo you brought back or chose to keep is never set aside automatically.
+
 ## 2.17.4
 
 - **The image is now on Docker Hub as `darrollwalsh/photogallery`,** and the Unraid template installs it from there, so the Docker tab's **Check for Updates** can tell when a new version is out instead of showing the update status as unknown. Releases publish `:X.Y.Z`, `:X.Y`, `:latest` and `:test` to Docker Hub and, as before, to `ghcr.io/darroll/photogallery`. A test build (Publish image run by hand) publishes `:sha-<commit>` and `:test`, so a container set to `darrollwalsh/photogallery:test` gets test builds and releases as normal Unraid updates.

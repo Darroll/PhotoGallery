@@ -15,7 +15,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215201851_ParentMail";
+    public override string LastMigrationId => "20261220032313_BurstCuller";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -772,6 +772,15 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.Property<bool>("Approved")
                     .HasColumnType("INTEGER");
 
+                b.Property<long?>("BurstHash")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("BurstKept")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("BurstStamp")
+                    .HasColumnType("INTEGER");
+
                 b.Property<string>("Caption")
                     .IsRequired()
                     .HasColumnType("TEXT");
@@ -784,6 +793,9 @@ partial class AppDbModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<bool>("CommentsOff")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("Culled")
                     .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DescribedAt")
@@ -840,6 +852,9 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.Property<string>("RelPath")
                     .IsRequired()
                     .HasColumnType("TEXT");
+
+                b.Property<double?>("Sharpness")
+                    .HasColumnType("REAL");
 
                 b.Property<long>("SizeBytes")
                     .HasColumnType("INTEGER");

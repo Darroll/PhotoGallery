@@ -28,6 +28,13 @@ public class Scanner(AppConfig cfg, ImageService images, ThumbnailService thumbs
         // new photos in a gallery that checks them automatically: queue a player check (it runs in the background)
         if (r.Added > 0)
         {
+            // bursts first, so the player check and descriptions skip the shots that get set aside
+            var bursts = settings.Bursts;
+            if (bursts.Enabled && bursts.AutoSetAside)
+            {
+                try { await BurstCuller.AutoAsync(db, images, g, bursts); }
+                catch (Exception ex) { log.LogWarning(ex, "Could not set aside the bursts of {Slug}", g.Slug); }
+            }
             try { await players.AutoStartAsync(db, g, settings.Vision); }
             catch (Exception ex) { log.LogWarning(ex, "Could not queue the automatic player check of {Slug}", g.Slug); }
         }
