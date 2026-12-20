@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>photogallery</Name>
-  <Repository>ghcr.io/darroll/photogallery:latest</Repository>
-  <Registry>https://github.com/Darroll/PhotoGallery/pkgs/container/photogallery</Registry>
+  <Repository>darroll/photogallery:latest</Repository>
+  <Registry>https://hub.docker.com/r/darroll/photogallery</Registry>
   <Network>bridge</Network>
   <MyIP/>
   <Shell>bash</Shell>

@@ -2,6 +2,11 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.17.4
+
+- **The image is now on Docker Hub as `darroll/photogallery`,** and the Unraid template installs it from there, so the Docker tab's **Check for Updates** can tell when a new version is out instead of showing the update status as unknown. Releases publish `:X.Y.Z`, `:X.Y`, `:latest` and `:test` to Docker Hub and, as before, to `ghcr.io/darroll/photogallery`. A test build (Publish image run by hand) publishes `:sha-<commit>` and `:test`, so a container set to `darroll/photogallery:test` gets test builds and releases as normal Unraid updates.
+- **Needs attention (only if you installed from a local registry or ghcr):** to get update checks, edit the container and set **Repository** to `darroll/photogallery:latest` (or `:test`), then Apply. Your settings and data are kept.
+
 ## 2.17.3
 
 - **Refresh thumbnails for a section's videos.** In a gallery split into sections (the games of a tournament), each section now has its own **Refresh thumbnails** button next to **+ Add video or link**, and each saved YouTube link in a section shows its thumbnail, as the gallery's own links do. The gallery's **Refresh thumbnails and previews** button now also refreshes the previews of External links inside sections.

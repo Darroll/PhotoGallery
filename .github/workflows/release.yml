@@ -2,8 +2,8 @@ name: Release
 
 # Publishes the version in src/PhotoGallery.csproj as a release, with no command line on anyone's computer:
 # run this workflow on main (Actions -> Release -> Run workflow, or from a Claude session). It tests main, creates the
-# tag vX.Y.Z on it, and publishes ghcr.io/darroll/photogallery :X.Y.Z, :X.Y and :latest (what Unraid installs and
-# updates to). It stops if that tag already exists, so a version is only released once: bump <Version> first.
+# tag vX.Y.Z on it, and publishes :X.Y.Z, :X.Y, :latest (what Unraid installs and updates to) and :test, on Docker Hub
+# (when DOCKERHUB_IMAGE, DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are set) and on ghcr.io/darroll/photogallery. It stops if that tag already exists, so a version is only released once: bump <Version> first.
 # A tag pushed by this workflow does not start "Publish image" again (GitHub does not chain workflows on its own token),
 # so the image is built here. Pushing a tag by hand still works through "Publish image" as before.
 on:
@@ -21,6 +21,10 @@ jobs:
   release:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,16 +55,35 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - id: tags
+        name: Image tags
+        run: |
+          images="ghcr.io/darroll/photogallery"
+          if [ -n "$DOCKERHUB_IMAGE" ] && [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            images="$images docker.io/$DOCKERHUB_IMAGE"
+            echo "hub=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Docker Hub is not set up (DOCKERHUB_IMAGE variable, DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets); publishing to ghcr only."
+          fi
+          {
+            echo "list<<EOF"
+            for i in $images; do
+              for t in "${{ steps.v.outputs.version }}" "${{ steps.v.outputs.minor }}" latest test; do echo "$i:$t"; done
+            done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - if: steps.tags.outputs.hub == 'true'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - id: date
         run: echo "now=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v7
         with:
           context: .
           push: true
-          tags: |
-            ghcr.io/darroll/photogallery:${{ steps.v.outputs.version }}
-            ghcr.io/darroll/photogallery:${{ steps.v.outputs.minor }}
-            ghcr.io/darroll/photogallery:latest
+          tags: ${{ steps.tags.outputs.list }}
           build-args: |
             GIT_SHA=${{ github.sha }}
             BUILD_DATE=${{ steps.date.outputs.now }}
