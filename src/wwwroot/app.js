@@ -314,6 +314,7 @@ let galleryView = null; // slug of the gallery grid currently rendered, so photo
 async function route(force = false) {
   dirtyGuard = null;
   closeSheet();
+  closeShow();
   const parts = location.pathname.split('/').filter(Boolean);
   const app = $('#app');
   if (parts[0] === 'g' && parts[1]) {
@@ -866,6 +867,7 @@ async function viewHome(app) {
   let team = filterable ? teams.find(t => t.id === wanted) || null : null;
   const teamBar = filterable ? h('div', { class: 'player-bar team-bar', role: 'group', 'aria-label': 'Show the galleries of one team' }) : null;
   const list = h('div', { class: 'home-list' });
+  const soloBar = !teamBar && teams.length === 1 && all.some(g => g.team && g.count) ? h('div', { class: 'player-bar team-bar' }) : null;
   const pickTeam = (t) => {
     team = t && (!team || team.id !== t.id) ? t : null;   // tapping the chosen team again shows every team
     try { if (team) localStorage.setItem(teamKey, team.name); else localStorage.removeItem(teamKey); } catch { }
@@ -877,7 +879,17 @@ async function viewHome(app) {
   const render = () => {
     if (teamBar) teamBar.replaceChildren(h('span', { class: 'player-lead muted', text: 'Teams' }),
       h('button', { class: 'player-chip' + (team ? '' : ' on'), 'aria-pressed': team ? 'false' : 'true', text: 'All teams', onclick: () => pickTeam(null) }),
-      ...teams.map(t => h('button', { class: 'player-chip team-chip' + (team && team.id === t.id ? ' on' : ''), 'aria-pressed': team && team.id === t.id ? 'true' : 'false', onclick: () => pickTeam(t) }, teamBadge(t), h('span', { text: t.name }))));
+      ...teams.map(t => h('button', { class: 'player-chip team-chip' + (team && team.id === t.id ? ' on' : ''), 'aria-pressed': team && team.id === t.id ? 'true' : 'false', onclick: () => pickTeam(t) }, teamBadge(t), h('span', { text: t.name }))),
+      team && all.some(g => ofTeam(g, team) && g.count) ? h('button', { class: 'primary team-show', text: '▶ Team slideshow', title: `Play the curated photos of every ${team.name} game, full screen`, onclick: () => openTeamShow(team.name) }) : null);
+    // with one team showing, each season can play as its own slideshow (the end-of-season party)
+    // with a single team on the site there are no team chips, but its slideshows are still offered
+    const only = !teamBar && teams.length === 1 ? teams[0] : null;
+    if (soloBar) soloBar.replaceChildren(h('button', { class: 'primary team-show', text: '▶ Team slideshow', title: `Play the curated photos of every ${only.name} game, full screen`, onclick: () => openTeamShow(only.name) }));
+    const showTeam = team || only;
+    const seasonShow = (season, items) => showTeam && season && items.some(g => g.count)
+      ? h('button', { type: 'button', class: 'season-show', text: '▶ Slideshow', title: `Play the curated photos of ${showTeam.name}, ${season}`,
+          onclick: (e) => { e.preventDefault(); e.stopPropagation(); openTeamShow(showTeam.name, season); } })
+      : null;
     // showing one team's galleries dresses the page in that team's logo and colours
     setTeamLook(team);
     const shown = team ? all.filter(g => ofTeam(g, team)) : all;
@@ -889,16 +901,16 @@ async function viewHome(app) {
     }
     if (!shown.length) return list.replaceChildren(h('p', { class: 'muted', text: 'No public galleries for this team yet.' }));
     if (groups.length === 1 && !groups[0].season) return list.replaceChildren(h('div', { class: 'cards' }, shown.map(card)));
-    if (groups.length === 1) return list.replaceChildren(h('h2', { class: 'season-head', text: groups[0].season }), h('div', { class: 'cards' }, shown.map(card)));
+    if (groups.length === 1) return list.replaceChildren(h('h2', { class: 'season-head' }, groups[0].season, seasonShow(groups[0].season, groups[0].items)), h('div', { class: 'cards' }, shown.map(card)));
     // this season is open; earlier seasons start folded so the newest games are at the top, and stay as the visitor left them
     list.replaceChildren(...groups.map((x, i) => {
       return h('details', { class: 'season', open: i === 0, 'data-remember': 'season:' + x.season.toLowerCase() },
-        h('summary', {}, h('span', { class: 'season-name', text: x.season }), h('span', { class: 'muted', text: x.items.length === 1 ? '1 gallery' : `${x.items.length} galleries` })),
+        h('summary', {}, h('span', { class: 'season-name', text: x.season }), h('span', { class: 'muted', text: x.items.length === 1 ? '1 gallery' : `${x.items.length} galleries` }), seasonShow(x.season, x.items)),
         h('div', { class: 'cards' }, x.items.map(card)));
     }));
   };
   render();
-  app.append(teamBar, list);
+  app.append(teamBar || soloBar, list);
 }
 
 // Admin only: the gallery's visibility level (and whether it has expired) with a shortcut to its settings.
@@ -1076,7 +1088,19 @@ async function viewGallery(app, slug) {
   const tiles = new Map();
 
   const countLabel = h('span', { class: 'muted' });
-  const slideBtn = h('button', { class: 'primary', text: '▶ Slideshow', onclick: () => openLightbox(0, true) });
+  // The slideshow plays the whole gallery (every section, in order), curated photos only, of the chosen player if there is one.
+  const showPhotos = () => {
+    const list = approved.filter(p => p.approved && !hideable(p) && (!player || hasTag(p, player.tag)));
+    if (!sections.length) return list.map(p => ({ ...p, card: showCard(G) }));
+    const at = new Map(sections.map((x, i) => [x.folder.toLowerCase(), i]));
+    const ix = (p) => at.has(secKey(p)) ? at.get(secKey(p)) : sections.length;
+    return list.map((p, i) => [p, i]).sort((a, b) => ix(a[0]) - ix(b[0]) || a[1] - b[1]).map(([p]) => {
+      const sec = sections[ix(p)];
+      return { ...p, card: showCard(sec && sec.game ? { ...G, game: sec.game } : G, sec && sections.length > 1 ? sec.title : '') };
+    });
+  };
+  const slideBtn = h('button', { class: 'primary', text: '▶ Slideshow', title: 'Play the curated photos full screen, over and over',
+    onclick: () => openShow({ title: G.title, sub: player ? player.label : '', photos: showPhotos() }) });
   const selectBtn = h('button', { text: 'Select', onclick: () => { selectMode = !selectMode; if (!selectMode) sel.clear(); fill(); } });
   const favBtn = G.allowLikes === false ? h('span') : h('button', { onclick: () => { favOnly = !favOnly; fill(); } });
   const curated = h('input', { type: 'checkbox', checked: G.hideRawOnly !== false });
@@ -1208,7 +1232,7 @@ async function viewGallery(app, slug) {
     renderPlayers();
     curatedText.textContent = showRaw ? ' Curated only' : ` Curated only (${rawOnlyCount} unedited RAW hidden)`;
     rawBtn.classList.toggle('hidden', favOnly);
-    slideBtn.disabled = !photos.length;
+    slideBtn.disabled = !approved.some(p => p.approved && !hideable(p) && (!player || hasTag(p, player.tag)));
     selectBtn.textContent = selectMode ? 'Cancel selection' : 'Select';
     selBar.classList.toggle('hidden', !selectMode);
     favBar.classList.toggle('hidden', !favOnly);
@@ -2376,6 +2400,163 @@ function closeLightbox() {
   closeSheet();
   root.classList.add('hidden'); root.replaceChildren(); document.body.style.overflow = ''; lb = null;
   if (galleryView && G) document.title = G.title;
+}
+
+// ---------- slideshow ----------
+// A full-screen show for a team party on a TV or laptop: one photo after another with a soft cross-fade and a slow drift,
+// over and over until it is stopped. It plays curated photos only (edited ones; an unedited RAW frame only where its game has
+// nothing edited yet). It keeps the screen awake while it plays. The controls show when the mouse moves or the screen is
+// tapped, and hide again after a few seconds. Keys: space pauses, arrows step, S shuffles, F full screen, Esc closes.
+// `photos` are { id, rawOnly, ... } plus `card`: the lines shown in the corner while that photo is up (its game, section).
+let show = null;
+const showPrefs = () => { try { return JSON.parse(localStorage.getItem('pg-show') || '{}') || {}; } catch { return {}; } };
+const saveShowPrefs = (p) => { try { localStorage.setItem('pg-show', JSON.stringify(p)); } catch { } };
+function openShow({ title, sub, photos }) {
+  if (!photos || !photos.length) { toast('No photos to show'); return; }
+  closeShow();
+  const prefs = Object.assign({ secs: 6, shuffle: false, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches }, showPrefs());
+  const root = h('div', { id: 'show', class: 'show', role: 'dialog', 'aria-label': 'Slideshow: ' + title, tabindex: -1 });
+  const layers = [h('div', { class: 'show-layer' }), h('div', { class: 'show-layer' })];
+  const cardTitle = h('div', { class: 'show-card-title' }), cardSub = h('div', { class: 'show-card-sub' });
+  const card = h('div', { class: 'show-card' }, cardTitle, cardSub);
+  const counter = h('span', { class: 'show-count' });
+  const btn = (text, label, onclick) => h('button', { type: 'button', class: 'show-btn', text, 'aria-label': label, title: label, onclick });
+  const playBtn = btn('❚❚', 'Pause', () => s.playing ? pause() : play());
+  const speed = h('select', { class: 'show-speed', 'aria-label': 'Time per photo' }, [3, 4, 6, 8, 12, 20].map(n => h('option', { value: n, text: n + ' s', selected: n === Number(prefs.secs) })));
+  const shuffleBtn = btn('🔀 Shuffle', 'Shuffle: play the photos in a random order', () => { prefs.shuffle = !prefs.shuffle; saveShowPrefs(prefs); reorder(); paintBtns(); });
+  const motionBtn = btn('✦ Motion', 'Motion: a slow zoom on each photo', () => { prefs.motion = !prefs.motion; saveShowPrefs(prefs); paintBtns(); });
+  const fsBtn = btn('⛶ Full screen', 'Full screen', () => toggleFs());
+  const closeBtn = btn('✕ Close', 'Close the slideshow', () => closeShow());
+  const bar = h('div', { class: 'show-bar' },
+    h('div', { class: 'show-bar-title' }, h('b', { text: title }), sub ? h('span', { class: 'muted', text: ' · ' + sub }) : null, ' ', counter),
+    h('div', { class: 'show-bar-btns' }, btn('‹', 'Previous photo', () => step(-1)), playBtn, btn('›', 'Next photo', () => step(1)), speed, shuffleBtn, motionBtn, fsBtn, closeBtn));
+  root.append(...layers, card, bar);
+  document.body.append(root);
+  document.body.style.overflow = 'hidden';
+
+  const s = show = { root, playing: true, timer: null, idle: null, order: [], pos: 0, front: 0, wake: null, token: 0, fsEntered: false };
+  const paintBtns = () => {
+    playBtn.textContent = s.playing ? '❚❚' : '▶'; playBtn.title = s.playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-label', playBtn.title);
+    shuffleBtn.classList.toggle('on', !!prefs.shuffle); shuffleBtn.setAttribute('aria-pressed', prefs.shuffle ? 'true' : 'false');
+    motionBtn.classList.toggle('on', !!prefs.motion); motionBtn.setAttribute('aria-pressed', prefs.motion ? 'true' : 'false');
+    fsBtn.classList.toggle('hidden', !root.requestFullscreen);
+  };
+  // shuffling keeps the photo on screen where it is and mixes the rest
+  const reorder = () => {
+    const now = s.order.length ? s.order[s.pos] : 0;
+    const idx = photos.map((_, i) => i);
+    if (prefs.shuffle) {
+      for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+      const k = idx.indexOf(now); if (k > 0) [idx[0], idx[k]] = [idx[k], idx[0]];
+      s.order = idx; s.pos = 0;
+    } else { s.order = idx; s.pos = now; }
+  };
+  const at = (pos) => photos[s.order[((pos % s.order.length) + s.order.length) % s.order.length]];
+  const src = (p) => photoUrl(p, viewKind());
+  const preload = (p) => { const im = new Image(); im.src = src(p); return im; };
+  let lastCard = '';
+  const showAt = async (pos) => {
+    const token = ++s.token;
+    clearTimeout(s.timer);
+    s.pos = ((pos % s.order.length) + s.order.length) % s.order.length;
+    const p = at(s.pos);
+    const im = preload(p);
+    try { await im.decode(); } catch { /* a photo that will not load is skipped */ if (token === s.token && show === s) { if (s.playing) s.timer = setTimeout(() => showAt(s.pos + 1), 400); } return; }
+    if (token !== s.token || show !== s) return;
+    const back = layers[1 - s.front], front = layers[s.front];
+    const img = h('img', { src: im.src, alt: p.altText || p.description || p.name || '', draggable: 'false' });
+    if (prefs.motion) {
+      // drift slowly toward a corner, a different one each time
+      const ox = [20, 50, 80][Math.floor(Math.random() * 3)], oy = [25, 50, 75][Math.floor(Math.random() * 3)];
+      img.style.transformOrigin = `${ox}% ${oy}%`;
+      img.style.animationDuration = (Number(prefs.secs) + 1.5) + 's';
+      img.classList.add('drift');
+    }
+    back.replaceChildren(img);
+    back.classList.add('on'); front.classList.remove('on');
+    s.front = 1 - s.front;
+    counter.textContent = `${s.pos + 1} / ${photos.length}`;
+    const c = p.card || [];
+    const key = c.join('\n');
+    if (key !== lastCard) {
+      // the corner card shows the game when a new one starts, then fades
+      lastCard = key;
+      cardTitle.textContent = c[0] || ''; cardSub.textContent = c.slice(1).filter(Boolean).join(' · ');
+      card.classList.toggle('hidden', !c[0]);
+      card.classList.remove('fade'); void card.offsetWidth; card.classList.add('fade');
+    }
+    preload(at(s.pos + 1));
+    if (s.playing) s.timer = setTimeout(() => showAt(s.pos + 1), Number(prefs.secs) * 1000);
+  };
+  const step = (d) => { showAt(s.pos + d); wake(); };
+  const play = () => { s.playing = true; paintBtns(); showAt(s.pos + 1); lockScreen(); };
+  const pause = () => { s.playing = false; clearTimeout(s.timer); paintBtns(); root.classList.remove('idle'); };
+  speed.onchange = () => { prefs.secs = Number(speed.value); saveShowPrefs(prefs); if (s.playing) { clearTimeout(s.timer); s.timer = setTimeout(() => showAt(s.pos + 1), prefs.secs * 1000); } };
+  const toggleFs = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else enterFs(); };
+  const enterFs = () => { if (root.requestFullscreen) root.requestFullscreen().then(() => { s.fsEntered = true; }).catch(() => {}); };
+  // leaving full screen with Esc (which the browser keeps for itself) also closes the show
+  s.onFs = () => { if (!document.fullscreenElement && s.fsEntered && show === s) closeShow(); };
+  document.addEventListener('fullscreenchange', s.onFs);
+  // keep the TV or laptop from going to sleep while the show plays
+  const lockScreen = async () => { try { if (!s.wake && navigator.wakeLock && document.visibilityState === 'visible') { s.wake = await navigator.wakeLock.request('screen'); s.wake.addEventListener('release', () => { s.wake = null; }); } } catch { s.wake = null; } };
+  s.onVis = () => { if (document.visibilityState === 'visible' && show === s && s.playing) lockScreen(); };
+  document.addEventListener('visibilitychange', s.onVis);
+  const wake = () => { if (show !== s) return; root.classList.remove('idle'); clearTimeout(s.idle); s.idle = setTimeout(() => { if (s.playing && !bar.matches(':hover') && document.activeElement !== speed) root.classList.add('idle'); }, 2500); };
+  root.addEventListener('mousemove', wake);
+  root.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.show-bar')) return;
+    if (root.classList.contains('idle')) wake();
+    else if (e.pointerType !== 'mouse') root.classList.add('idle');   // a tap on a phone shows or hides the controls
+  });
+  // a swipe on a phone or tablet steps
+  let sx = null;
+  root.addEventListener('touchstart', (e) => { if (!e.target.closest('.show-bar')) sx = e.touches[0].clientX; }, { passive: true });
+  root.addEventListener('touchend', (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); }, { passive: true });
+  s.key = (e) => {
+    if (show !== s || e.target.tagName === 'SELECT') return;
+    if (e.key === 'Escape') { e.preventDefault(); closeShow(); }
+    else if (e.key === ' ' || e.key === 'k') { e.preventDefault(); s.playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight') step(1);
+    else if (e.key === 'ArrowLeft') step(-1);
+    else if (e.key === 'f' || e.key === 'F') toggleFs();
+    else if (e.key === 's' || e.key === 'S') shuffleBtn.click();
+    else return;
+    wake();
+  };
+  document.addEventListener('keydown', s.key);
+
+  reorder(); paintBtns();
+  enterFs();
+  lockScreen();
+  showAt(0);
+  wake();
+  root.focus();
+}
+function closeShow() {
+  const s = show; if (!s) return;
+  show = null;
+  clearTimeout(s.timer); clearTimeout(s.idle);
+  document.removeEventListener('keydown', s.key);
+  document.removeEventListener('fullscreenchange', s.onFs);
+  document.removeEventListener('visibilitychange', s.onVis);
+  try { s.wake && s.wake.release(); } catch { }
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  s.root.remove();
+  document.body.style.overflow = '';
+}
+// The lines in the corner for a photo of a game: the gallery's title, then its opponent and score, date and section.
+function showCard(game, sectionTitle) {
+  const g = game || {};
+  return [g.title || '', g.game && g.game.line ? g.game.line : '', eventDateText(g), sectionTitle || ''].filter((x, i) => i === 0 || x);
+}
+// The team slideshow: every public game of a team, or of one of its seasons, oldest game first.
+async function openTeamShow(teamName, season) {
+  const q = new URLSearchParams({ name: teamName }); if (season) q.set('season', season);
+  const r = await api('/api/slideshow/team?' + q);
+  if (!r.ok) { toast('Could not load the slideshow'); return; }
+  const d = r.data;
+  if (!d.photos.length) { toast('No photos to show yet'); return; }
+  openShow({ title: d.team, sub: d.season || `${plural(d.games.length, 'game')}`, photos: d.photos.map(p => ({ ...p, card: showCard(d.games[p.g]) })) });
 }
 
 // ---------- used by visitor pages and by the admin pages (admin.js) ----------
