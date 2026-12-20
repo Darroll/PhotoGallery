@@ -5,7 +5,7 @@ name: Publish image
 #   push to main     -> :edge and :sha-<short>  (nobody is moved to them)
 #   run by hand      -> :sha-<short> and :test  (a test build: a container on :test sees it as an update)
 #   tag vX.Y.Z       -> :X.Y.Z, :X.Y and :latest  (what the template installs and Unraid updates to)
-# Docker Hub needs the repository variable DOCKERHUB_IMAGE (such as darroll/photogallery) and the secrets
+# Docker Hub needs the repository variable DOCKERHUB_IMAGE (such as darrollwalsh/photogallery) and the secrets
 # DOCKERHUB_USERNAME and DOCKERHUB_TOKEN; without them only ghcr is published.
 # Nothing is published unless the tests pass. A tag must match <Version> in src/PhotoGallery.csproj.
 on:

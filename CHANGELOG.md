@@ -4,8 +4,8 @@ Newest first. "Needs attention" marks anything an existing user must do when upd
 
 ## 2.17.4
 
-- **The image is now on Docker Hub as `darroll/photogallery`,** and the Unraid template installs it from there, so the Docker tab's **Check for Updates** can tell when a new version is out instead of showing the update status as unknown. Releases publish `:X.Y.Z`, `:X.Y`, `:latest` and `:test` to Docker Hub and, as before, to `ghcr.io/darroll/photogallery`. A test build (Publish image run by hand) publishes `:sha-<commit>` and `:test`, so a container set to `darroll/photogallery:test` gets test builds and releases as normal Unraid updates.
-- **Needs attention (only if you installed from a local registry or ghcr):** to get update checks, edit the container and set **Repository** to `darroll/photogallery:latest` (or `:test`), then Apply. Your settings and data are kept.
+- **The image is now on Docker Hub as `darrollwalsh/photogallery`,** and the Unraid template installs it from there, so the Docker tab's **Check for Updates** can tell when a new version is out instead of showing the update status as unknown. Releases publish `:X.Y.Z`, `:X.Y`, `:latest` and `:test` to Docker Hub and, as before, to `ghcr.io/darroll/photogallery`. A test build (Publish image run by hand) publishes `:sha-<commit>` and `:test`, so a container set to `darrollwalsh/photogallery:test` gets test builds and releases as normal Unraid updates.
+- **Needs attention (only if you installed from a local registry or ghcr):** to get update checks, edit the container and set **Repository** to `darrollwalsh/photogallery:latest` (or `:test`), then Apply. Your settings and data are kept.
 
 ## 2.17.3
 
