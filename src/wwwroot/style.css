@@ -846,3 +846,13 @@ details.section > .help-note { margin: 0 16px 8px; }
 @media (max-width: 700px) { .help-toggle { margin-left: 10px; } header#top + .help-note { margin: 8px 12px 0; } }
 .field + .help-note { margin-left: 182px; }
 @media (max-width: 700px) { .field + .help-note { margin-left: 0; } }
+
+/* bursts: one row of near-identical shots; ticked ones stay visible */
+.burst-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.burst-card { display: flex; flex-direction: column; align-items: stretch; width: 150px; padding: 4px; border: 2px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); cursor: pointer; text-align: left; position: relative; font: inherit; }
+.burst-card img { width: 100%; aspect-ratio: 3/2; object-fit: cover; border-radius: 4px; background: var(--line); display: block; }
+.burst-card.keep { border-color: var(--ok); }
+.burst-card.drop img { opacity: .4; filter: grayscale(.6); }
+.burst-card .burst-tag { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 9px; background: rgba(0,0,0,.65); color: #fff; }
+.burst-card.keep .burst-tag { background: var(--ok); }
+.burst-card .muted { font-size: 11px; }

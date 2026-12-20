@@ -29,6 +29,7 @@ const adminNav = [
   { href: '/admin/settings/ai', key: 'settings/ai', label: 'Automatic tagging' },
   { href: '/admin/settings/teams', key: 'settings/teams', label: 'Teams' },
   { href: '/admin/settings/presets', key: 'settings/presets', label: 'Gallery presets' },
+  { href: '/admin/settings/bursts', key: 'settings/bursts', label: 'Bursts' },
   { href: '/admin/settings/library', key: 'settings/library', label: 'Library and schedule' },
   { href: '/admin/settings/cache', key: 'settings/cache', label: 'Thumbnail cache' },
   { heading: 'Help' },
@@ -500,7 +501,7 @@ async function presetsPanel() {
 
 async function viewSettings(app, section) {
   document.title = 'Site settings - ' + site.title;
-  const titles = { general: 'Site and appearance', watermark: 'Watermark', review: 'Caption suggestions', tags: 'Tags', groups: 'Groups', license: 'License', privacy: 'Privacy', 'visitor-stats': 'Visitor tracking', email: 'Email alerts', sso: 'Sign-in (SSO)', cache: 'Thumbnail cache', library: 'Library and schedule', ai: 'Automatic tagging', teams: 'Teams', presets: 'Gallery presets' };
+  const titles = { general: 'Site and appearance', watermark: 'Watermark', review: 'Caption suggestions', tags: 'Tags', groups: 'Groups', license: 'License', privacy: 'Privacy', 'visitor-stats': 'Visitor tracking', email: 'Email alerts', sso: 'Sign-in (SSO)', cache: 'Thumbnail cache', library: 'Library and schedule', ai: 'Automatic tagging', teams: 'Teams', presets: 'Gallery presets', bursts: 'Bursts' };
   if (!titles[section]) section = 'general';
   const main = await adminPage(app, 'settings/' + section, titles[section]);
   if (!main) return;
@@ -518,6 +519,7 @@ async function viewSettings(app, section) {
   if (section === 'ai') return main.append(await visionPanel());
   if (section === 'teams') return main.append(await teamsPanel());
   if (section === 'presets') return main.append(await presetsPanel());
+  if (section === 'bursts') return main.append(await burstSettingsPanel());
   main.append(cachePanel());
 }
 
@@ -1834,6 +1836,7 @@ function countsLine(g) {
   const bits = [`${g.count} photo${g.count === 1 ? '' : 's'}`];
   if (g.rawOnly) bits.push(`${g.count - g.rawOnly} edited, ${g.rawOnly} RAW-only`);
   if (g.pending) bits.push(`${g.pending} awaiting approval`);
+  if (g.setAside) bits.push(`${g.setAside} set aside from bursts`);
   return bits.join(' \u00B7 ');
 }
 
@@ -2219,6 +2222,11 @@ async function viewGallerySettings(app, id) {
   const playersSection = section('Players', 'Tag your team\'s players automatically', location.hash === '#players', playersManager(g));
   if (location.hash === '#players') setTimeout(() => playersSection.scrollIntoView({ block: 'start' }), 300);
 
+  // --- Bursts (collapsed): near-identical shots, keep the best ---
+  const burstOn = await api('/api/admin/settings/bursts');
+  const burstSection = burstOn.ok && burstOn.data.enabled ? section('Bursts', 'Near-identical shots: keep the best one', location.hash === '#bursts',
+    burstsManager(g), h('p', { class: 'muted' }, 'How bursts are found and which shot is kept: ', h('a', { href: '/admin/settings/bursts', text: 'Settings, Bursts' }), '.')) : null;
+
   // --- RAW files (collapsed) ---
   const rawMode = track(h('select', {}, [[0, 'Same folder, same file name'], [1, 'Same file name, any folder'], [2, 'Name starts with the RAW name (IMG_1234-Edit.png)']].map(([v, t]) => h('option', { value: v, text: t, selected: v === g.rawMatchMode }))));
   const allowRaw = track(h('input', { type: 'checkbox', checked: g.allowRaw }));
@@ -2292,7 +2300,7 @@ async function viewGallerySettings(app, id) {
       h('a', { class: 'btn', href: '/admin/stats?gallery=' + g.id, text: 'Statistics' }),
       h('a', { class: 'btn', href: '/g/' + encodeURIComponent(g.slug), text: 'View gallery' })),
     countsP, firstScanNote,
-    general, access, await parentMailSection(g), downloads, wmUp, favSection, commentSection, playersSection, raw, await presetSection(g, () => dirty),
+    general, access, await parentMailSection(g), downloads, wmUp, favSection, commentSection, playersSection, burstSection, raw, await presetSection(g, () => dirty),
     h('div', { class: 'savebar' }, saveBtn, status));
 }
 
@@ -3245,4 +3253,130 @@ async function viewStats(app) {
   app.append(h('div', { class: 'toolbar' }, h('h1', { text: 'Statistics' }), h('span', { class: 'grow' }), rangeSel, galSel, h('a', { class: 'btn', href: '/admin/settings/visitor-stats', text: 'Tracking settings' })),
     viewTabs, tabs, body);
   load();
+}
+// ---------- bursts: near-identical shots, keep the best one ----------
+const burstWords = {
+  similarity: { strict: 'Strict (almost the same picture)', normal: 'Normal', loose: 'Loose (same moment, the players moved a bit)' },
+  pick: { sharpest: 'The sharpest shot', first: 'The first shot', middle: 'The middle shot' }
+};
+
+// Site-wide burst settings (Settings, Bursts).
+async function burstSettingsPanel() {
+  const r = await api('/api/admin/settings/bursts');
+  if (!r.ok) return h('div', { class: 'panel' }, h('p', { class: 'err', text: 'Could not load the burst settings.' }));
+  const s = r.data;
+  const msg = h('span', { class: 'muted', role: 'status' });
+  const enabled = h('input', { type: 'checkbox', checked: !!s.enabled });
+  const gap = h('input', { type: 'number', min: 0.2, max: 30, step: 0.1, value: s.gapSeconds });
+  gap.style.width = '90px';
+  const sim = h('select', {}, Object.entries(burstWords.similarity).map(([v, t]) => h('option', { value: v, text: t, selected: v === s.similarity })));
+  const pick = h('select', {}, Object.entries(burstWords.pick).map(([v, t]) => h('option', { value: v, text: t, selected: v === s.pick })));
+  const keep = h('select', {}, [1, 2, 3, 4, 5].map(n => h('option', { value: n, text: String(n), selected: n === s.keep })));
+  const auto = h('input', { type: 'checkbox', checked: !!s.autoSetAside });
+  const prot = h('input', { type: 'checkbox', checked: !!s.protectLiked });
+  const save = async () => {
+    const res = await api('/api/admin/settings/bursts', { method: 'PUT', body: { enabled: enabled.checked, gapSeconds: Number(gap.value) || 2, similarity: sim.value, pick: pick.value, keep: Number(keep.value), autoSetAside: auto.checked, protectLiked: prot.checked } });
+    if (res.ok) { gap.value = res.data.gapSeconds; msg.textContent = 'Saved'; setTimeout(() => { msg.textContent = ''; }, 2000); }
+    else msg.textContent = 'Could not save';
+  };
+  [enabled, gap, sim, pick, keep, auto, prot].forEach(el => el.addEventListener('change', save));
+  return h('div', { class: 'panel' }, h('h3', { text: 'Bursts' }),
+    h('p', { class: 'muted', text: 'When you shoot a burst, parents see eight copies of the same moment. The burst culler finds shots taken a moment apart that look nearly the same, keeps the best one, and sets the others aside. Set-aside photos are only hidden from visitors: your files are never touched, and you can bring them back at any time from the gallery\'s Bursts section.' }),
+    h('div', { class: 'form1' },
+      field('Burst culler', h('label', {}, enabled, ' Show the Bursts section on each gallery'), 'Off hides the section and stops automatic culling. Photos already set aside stay hidden until you bring them back.'),
+      field('Time between shots', h('div', { class: 'row' }, gap, h('span', { class: 'muted', text: 'seconds at most' })), 'Shots further apart than this start a new burst. 2 seconds suits most cameras; raise it for slow bursts.'),
+      field('How alike', sim, 'Strict only groups shots that look almost the same. Loose also groups shots of the same play where the players moved.'),
+      field('Keep', pick, 'Which shot of each burst is suggested. Edited photos always win over unedited RAW frames, and you can pick a different one before setting the rest aside.'),
+      field('Shots to keep', keep, 'How many shots of each burst stay visible.'),
+      field('Hearted photos', h('label', {}, prot, ' Never set aside a photo with hearts or comments'), 'Parents already found those photos, so they stay.'),
+      field('Automatic', h('label', {}, auto, ' Set aside burst extras right after a scan finds new photos'), 'Without this, nothing is hidden until you press Set aside in a gallery\'s Bursts section. Photos you brought back or chose to keep are never set aside automatically.')),
+    msg);
+}
+
+// A gallery's bursts: each burst in a row, the keepers ticked; Set aside hides the rest from visitors.
+function burstsManager(g) {
+  const box = h('div', {});
+  const status = h('p', { class: 'muted', role: 'status' });
+  const findBtn = h('button', { class: 'primary', text: 'Find bursts', onclick: () => load() });
+  const head = h('div', { class: 'row' }, findBtn, status);
+  box.append(h('p', { class: 'muted', text: 'Finds shots taken a moment apart that look nearly the same and keeps the best of each. Press Find bursts; the first time it looks at every photo, which can take a little while for a big gallery.' }), head);
+  const list = h('div', {});
+  box.append(list);
+  const fmtSharp = (v) => v == null ? '' : v >= 1000 ? Math.round(v / 100) / 10 + 'k' : String(Math.round(v));
+  async function load() {
+    findBtn.disabled = true;
+    status.textContent = 'Looking at the photos...';
+    const r = await api(`/api/admin/galleries/${g.id}/bursts`);
+    findBtn.disabled = false;
+    if (!r.ok) { status.textContent = 'Could not look for bursts.'; return; }
+    draw(r.data);
+  }
+  function draw(d) {
+    findBtn.textContent = 'Look again';
+    status.textContent = !d.bursts.length ? `No bursts found among ${plural(d.total, 'photo')}.`
+      : `${plural(d.bursts.length, 'burst')} (${plural(d.inBursts, 'photo')}). ${d.toSetAside ? `${d.toSetAside} more can be set aside.` : 'Nothing left to set aside.'}` + (d.setAside ? ` ${d.setAside} set aside now.` : '')
+        + (d.unreadable ? ` ${plural(d.unreadable, 'photo')} could not be read.` : '');
+    const rows = d.bursts.map((b, i) => {
+      // what the boxes start as: a burst you already dealt with shows how it is now, a new one shows the suggestion
+      const choice = new Map(b.photos.map(p => [p.id, b.reviewed ? !p.setAside : p.suggested]));
+      const cards = h('div', { class: 'burst-row' });
+      const note = h('span', { class: 'muted' });
+      const paint = () => {
+        cards.replaceChildren(...b.photos.map(p => {
+          const keepIt = choice.get(p.id);
+          const img = h('img', { src: `/img/${p.id}/thumb`, alt: p.name, loading: 'lazy' });
+          photoPreview.attach(img, p.id, p.name);
+          const bits = [p.kept ? 'kept by you' : p.suggested ? 'best' : null, p.rawOnly ? 'RAW' : null, p.protected ? '\u2665' : null, p.sharpness != null ? 'sharp ' + fmtSharp(p.sharpness) : null].filter(Boolean);
+          return h('button', { class: 'burst-card' + (keepIt ? ' keep' : ' drop'), type: 'button', 'aria-pressed': String(keepIt), title: keepIt ? 'Kept. Click to set aside.' : 'Set aside. Click to keep.',
+            onclick: () => { choice.set(p.id, !choice.get(p.id)); paint(); } },
+            img, h('span', { class: 'burst-tag', text: keepIt ? 'Keep' : 'Set aside' }),
+            h('span', { class: 'pc-name', text: p.name }), h('span', { class: 'muted', text: bits.join(' \u00B7 ') }));
+        }));
+        const k = [...choice.values()].filter(Boolean).length;
+        note.textContent = `${k} kept, ${b.photos.length - k} set aside`;
+      };
+      paint();
+      const apply = async () => {
+        const keep = b.photos.filter(p => choice.get(p.id)).map(p => p.id);
+        if (!keep.length) { toast('Keep at least one photo of each burst'); return; }
+        const res = await api(`/api/admin/galleries/${g.id}/bursts/apply`, { method: 'POST', body: { groups: [{ keep, setAside: b.photos.filter(p => !choice.get(p.id)).map(p => p.id) }] } });
+        if (res.ok) { toast('Done'); load(); } else toast(typeof res.data === 'string' ? res.data : 'Could not save');
+      };
+      const row = h('div', { class: 'panel inner burst' },
+        h('div', { class: 'row' }, h('b', { text: `Burst ${i + 1}` }), b.section ? h('span', { class: 'muted', text: b.section }) : null,
+          h('span', { class: 'muted', text: plural(b.photos.length, 'shot') + (b.reviewed ? ' \u00B7 reviewed' : '') }), h('span', { class: 'grow' }), note,
+          h('button', { text: 'Keep all', onclick: () => { b.photos.forEach(p => choice.set(p.id, true)); paint(); apply(); } }),
+          h('button', { class: 'primary', text: 'Save this burst', onclick: apply })),
+        cards);
+      row.get = () => ({ keep: b.photos.filter(p => choice.get(p.id)).map(p => p.id), setAside: b.photos.filter(p => !choice.get(p.id)).map(p => p.id) });
+      return row;
+    });
+    const all = rows.length ? h('div', { class: 'row' },
+      h('button', { class: 'primary', text: 'Set aside everything marked', onclick: async () => {
+        const groups = rows.map(r => r.get());
+        if (groups.some(x => !x.keep.length)) { toast('Keep at least one photo of each burst'); return; }
+        const n = groups.reduce((a, x) => a + x.setAside.length, 0);
+        if (!confirm(`Hide ${plural(n, 'photo')} from visitors? Your files are not touched, and you can bring them back here at any time.`)) return;
+        const res = await api(`/api/admin/galleries/${g.id}/bursts/apply`, { method: 'POST', body: { groups } });
+        if (res.ok) { toast(`Set aside ${plural(res.data.setAside, 'photo')}`); load(); } else toast(typeof res.data === 'string' ? res.data : 'Could not save');
+      } }),
+      h('span', { class: 'muted', text: 'Click a photo to switch it between Keep and Set aside. Hover (or long-press) to see it bigger.' })) : null;
+    const back = d.setAside ? h('div', { class: 'row' },
+      h('button', { text: d.setAside === 1 ? 'Bring back the set-aside photo' : `Bring back all ${d.setAside} set-aside photos`, onclick: async () => {
+        const res = await api(`/api/admin/galleries/${g.id}/bursts/restore`, { method: 'POST', body: {} });
+        if (res.ok) { toast(`Brought back ${plural(res.data.restored, 'photo')}`); load(); }
+      } })) : null;
+    const strays = d.strays.length ? h('div', { class: 'panel inner' }, h('b', { text: `Set aside, no longer in a burst (${d.strays.length})` }),
+      h('p', { class: 'muted', text: 'The burst settings changed since these were set aside. Bring them back if you want them shown.' }),
+      h('div', { class: 'burst-row' }, d.strays.map(p => {
+        const img = h('img', { src: `/img/${p.id}/thumb`, alt: p.name, loading: 'lazy' });
+        photoPreview.attach(img, p.id, p.name);
+        return h('button', { class: 'burst-card drop', type: 'button', title: 'Bring back', onclick: async () => {
+          const res = await api(`/api/admin/galleries/${g.id}/bursts/restore`, { method: 'POST', body: { ids: [p.id] } });
+          if (res.ok) load();
+        } }, img, h('span', { class: 'burst-tag', text: 'Bring back' }), h('span', { class: 'pc-name', text: p.name }));
+      }))) : null;
+    list.replaceChildren(...[all, back, ...rows, strays].filter(Boolean));
+  }
+  return box;
 }

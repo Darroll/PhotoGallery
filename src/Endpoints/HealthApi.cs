@@ -114,7 +114,7 @@ public static class HealthApi
             }
 
             // --- waiting for you ---
-            var pendingPhotos = await db.Photos.CountAsync(p => !p.Approved);
+            var pendingPhotos = await db.Photos.CountAsync(p => !p.Approved && !p.Culled);
             checks.Add(pendingPhotos > 0
                 ? new Check("uploads", "Waiting for you", "Guest uploads", "warn", $"{pendingPhotos} to approve", "Photos uploaded by guests wait for your approval before anyone sees them.", "/admin/galleries")
                 : new Check("uploads", "Waiting for you", "Guest uploads", "ok", "None waiting", "No guest photos need approval."));

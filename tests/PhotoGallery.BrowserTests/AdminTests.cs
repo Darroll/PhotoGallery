@@ -205,4 +205,42 @@ public class AdminTests(LiveApp app) : IClassFixture<LiveApp>
         await Assertions.Expect(page.GetByText("Home gallery")).ToBeVisibleAsync();
         Assert.True(errors.Count == 0, string.Join("\n", errors));
     }
+
+    [Fact]
+    public async Task Bursts_are_found_and_the_extra_shots_set_aside_from_the_gallery_page()
+    {
+        var admin = await app.AdminAsync();
+        var r = await admin.PostAsJsonAsync("/api/admin/galleries", new { title = "Burst page", folder = BurstImages.Folder(app.Library), visibility = 0 });
+        var g = (await r.ReadAsync()).GetProperty("gallery");
+        var (id, slug) = (g.GetProperty("id").GetInt32(), g.GetProperty("slug").GetString()!);
+        var errors = new List<string>();
+        // signed in with the session cookie: the password form allows only 8 sign-ins a minute, and this class already uses them
+        var page = await app.DesktopAsync(errors);
+        var cookie = (await app.AdminCookieAsync()).Split('=', 2);
+        await page.Context.AddCookiesAsync([new Cookie { Name = cookie[0], Value = cookie[1], Url = app.BaseUrl }]);
+        await page.GotoAsync($"/admin/galleries/{id}#bursts");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Find bursts" }).ClickAsync();
+        var burst = page.Locator(".burst").First;
+        await Assertions.Expect(burst.Locator(".burst-card")).ToHaveCountAsync(3);
+        await Assertions.Expect(burst.Locator(".burst-card.keep")).ToHaveCountAsync(1);
+        // keep b too, by clicking it
+        await burst.Locator(".burst-card", new() { HasText = "b.jpg" }).ClickAsync();
+        await Assertions.Expect(burst.Locator(".burst-card.keep")).ToHaveCountAsync(2);
+        if (Environment.GetEnvironmentVariable("PG_SHOTS") is { Length: > 0 } shots)
+            await page.Locator("details.section", new() { HasText = "Near-identical shots" }).ScreenshotAsync(new() { Path = Path.Combine(shots, "bursts-review.png") });
+        page.Dialog += (_, d) => d.AcceptAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Set aside everything marked" }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Bring back the set-aside photo" })).ToBeVisibleAsync();
+        if (Environment.GetEnvironmentVariable("PG_SHOTS") is { Length: > 0 } shots2)
+            await page.Locator("details.section", new() { HasText = "Near-identical shots" }).ScreenshotAsync(new() { Path = Path.Combine(shots2, "bursts-after.png") });
+        var names = (await (await app.NewClient().GetAsync($"/api/g/{slug}")).ReadAsync()).GetProperty("photos").EnumerateArray().Select(p => p.GetProperty("name").GetString()).ToList();
+        Assert.DoesNotContain("c.jpg", names);
+        Assert.Contains("b.jpg", names);
+        if (Environment.GetEnvironmentVariable("PG_SHOTS") is { Length: > 0 } shots3)
+        {
+            await page.GotoAsync("/admin/settings/bursts");
+            await page.Locator(".admin-main .panel").First.ScreenshotAsync(new() { Path = Path.Combine(shots3, "bursts-settings.png") });
+        }
+        Assert.True(errors.Count == 0, string.Join("\n", errors));
+    }
 }
