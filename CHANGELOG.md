@@ -2,6 +2,12 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.21.0
+
+- **The home page groups galleries by roster.** Each team season (as set up under **Settings, Teams**) gets its own heading, with the team's logo and its own **▶ Slideshow**, so the high school team and the club team of the same season are no longer mixed in one list. A team name that already has the season in it ("East Ridge Varsity 26/27") is not repeated; otherwise the season follows ("OCSS Clermont U15 · 26/27"). Every roster of the newest season is open; older seasons start folded. Galleries without a team are listed under the season alone, as before. With one team picked, the headings are just its seasons. With seasons turned off, the home page is still one list.
+- **Parent how-to.** A new **How to** link in the footer opens a short guide for parents: find your player's photos, heart the ones you like, and save them to your phone (iPhone and Android), plus where the **?** help is. With help turned on, the home and gallery pages start with the three steps and a link to the guide.
+- **Needs attention:** nothing.
+
 ## 2.20.0
 
 - **New slideshow, made for the team party.** **▶ Slideshow** in a gallery now plays full screen with a soft fade between photos and a slow drift on each one, over and over until you close it, and keeps the TV or laptop from going to sleep. It plays the gallery's **curated photos** (the edited ones; an unedited RAW frame only where a game has nothing edited yet), every section in order, or only the player you picked. The game's name, opponent, score, date and section show in the corner as each game starts, then fade. Move the mouse or tap for the controls: previous, pause, next, time per photo (3 to 20 seconds), **Shuffle**, **Motion** and **Close**. Keys: space pauses, the arrows step, S shuffles, F full screen, Esc closes. Your choices are remembered on that device. The Play button inside the photo viewer still works as before.
