@@ -143,6 +143,13 @@ async function refreshSite() {
   if (r.ok) { site.siteTeam = r.data.siteTeam; paintLook(); }
 }
 // a small round logo (or a dot in the team colour) for chips and cards
+// A roster's name for headings: the team and its season, without saying the season twice when the team's name already
+// has it ("East Ridge Varsity 26/27", "OCSS Clermont U15 · 26/27").
+function rosterLabel(name, season) {
+  if (!season) return name;
+  return name.toLowerCase().includes(season.toLowerCase()) ? name : `${name} · ${season}`;
+}
+
 function teamBadge(t, cls) {
   if (!t) return null;
   if (t.logo) return h('img', { class: cls || 'team-badge', src: t.logo, alt: '', loading: 'lazy' });
@@ -344,6 +351,7 @@ async function route(force = false) {
   if (parts[0] === 'admin') return viewOverview(app);
   if (parts[0] === 'license') return viewLicense(app);
   if (parts[0] === 'privacy') return viewPrivacy(app);
+  if (parts[0] === 'how-to') return viewHowTo(app);
   if (parts[0] === 'search') return viewSearch(app);
   if (parts[0] === 'likes') return viewLikes(app);
   if (parts[0] === 'players') return viewMyPlayers(app);
@@ -362,7 +370,7 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest && e.target.closest('a[href]');
   if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank' || a.hasAttribute('download')) return;
   const href = a.getAttribute('href');
-  if (href === '/' || /^\/(g|admin|expired|license|privacy|search|likes|player|players|faces)(\/|$)/.test(href)) {
+  if (href === '/' || /^\/(g|admin|expired|license|privacy|how-to|search|likes|player|players|faces)(\/|$)/.test(href)) {
     e.preventDefault();
     if (dirtyGuard && !dirtyGuard()) return;
     go(href);
@@ -373,7 +381,7 @@ function go(path) { if (path !== location.pathname) history.pushState(null, '', 
 function renderFooter() {
   const f = $('#foot'); if (!f) return;
   const ver = h(me && me.admin ? 'a' : 'span', { href: me && me.admin ? 'https://github.com/Darroll/PhotoGallery/blob/main/CHANGELOG.md' : false, target: me && me.admin ? '_blank' : false, rel: 'noopener', text: `v${site.version || '?'}${site.commit && site.commit !== 'dev' ? ' \u00B7 ' + site.commit : ''}`, title: (site.built ? `Built ${site.built}` : 'Development build') + (me && me.admin ? '. Click for what changed.' : '') });
-  const right = h('div', { class: 'foot-info' }, ...[license.enabled ? h('a', { class: 'foot-link', href: '/license', text: license.title || 'License' }) : null, license.enabled ? ' \u00B7 ' : null, site.privacy ? h('a', { class: 'foot-link', href: '/privacy', text: site.privacy }) : null, site.privacy ? ' \u00B7 ' : null, ver].filter(Boolean));
+  const right = h('div', { class: 'foot-info' }, ...[h('a', { class: 'foot-link', href: '/how-to', text: 'How to', title: 'How to find your player, heart photos and save them to your phone' }), ' \u00B7 ', license.enabled ? h('a', { class: 'foot-link', href: '/license', text: license.title || 'License' }) : null, license.enabled ? ' \u00B7 ' : null, site.privacy ? h('a', { class: 'foot-link', href: '/privacy', text: site.privacy }) : null, site.privacy ? ' \u00B7 ' : null, ver].filter(Boolean));
   f.replaceChildren(...[site.subscribe ? subscribeForm() : null, right].filter(Boolean));
 }
 
@@ -389,6 +397,31 @@ async function viewPrivacy(app) {
   const r = await api('/api/privacy');
   if (!r.ok || !r.data.enabled) return app.append(h('div', { class: 'center' }, h('h1', { text: 'Privacy' }), h('p', { class: 'sub', text: 'There is no privacy notice for this site.' })));
   app.append(h('div', { class: 'license-page' }, h('h1', { text: r.data.title }), h('div', { class: 'license-text', text: r.data.text }),
+    h('p', {}, h('a', { class: 'btn', href: '/', text: 'Back to galleries' }))));
+}
+
+// ---------- parent how-to ----------
+// A short guide for parents: find your player, heart the good ones, save them to the phone. Linked from the footer and from
+// the ? help on the home and gallery pages.
+function viewHowTo(app) {
+  document.title = 'How to - ' + site.title;
+  const step = (n, title, ...lines) => h('section', { class: 'howto-step' },
+    h('h2', {}, h('span', { class: 'howto-n', text: String(n) }), title), ...lines.map(l => h('p', { text: l })));
+  app.append(h('div', { class: 'license-page howto' },
+    h('h1', { text: 'How to use this site' }),
+    h('p', { class: 'sub', text: 'Three steps to get the photos of your player onto your phone.' }),
+    step(1, 'Find your player\'s photos',
+      'Open a game from the home page. Under the title, the Players row has a chip for each number: tap your player\'s to see only her photos. Tap Everyone to see them all again. The site remembers your pick for that game.',
+      'Once she is picked, "All photos of #…" opens her own page with every photo of her from every game and season. Send that link to family.'),
+    step(2, 'Heart the ones you like',
+      'Tap the heart on a photo, in the grid or with the photo open, to keep it as a favorite. ♥ Favorites shows only the photos you hearted in that game, and My likes at the top of the page lists them from every game.',
+      'Hearts are kept in this browser, so they show on this phone or computer only.'),
+    step(3, 'Save them to your phone',
+      'With your player picked, "Save all … photos of #…" saves every photo of her in that game. To choose, tap Select, tap the photos you want, then Save to phone. For one photo, open it, tap Download, then Save to phone.',
+      'Your phone\'s share menu opens: on an iPhone pick "Save Images" (or "Save Image"), on Android pick your photo app or "Save to device". A big set goes in batches; tap the button once for each batch.',
+      'On a computer, Download gives you the photos as files, or one ZIP file for many.'),
+    step(4, 'Still stuck?',
+      'Tap the round ? at the top of any page. Every button and section gets a short note saying what it does. Tap ? again to hide the notes.'),
     h('p', {}, h('a', { class: 'btn', href: '/', text: 'Back to galleries' }))));
 }
 
@@ -886,26 +919,41 @@ async function viewHome(app) {
     const only = !teamBar && teams.length === 1 ? teams[0] : null;
     if (soloBar) soloBar.replaceChildren(h('button', { class: 'primary team-show', text: '▶ Team slideshow', title: `Play the curated photos of every ${only.name} game, full screen`, onclick: () => openTeamShow(only.name) }));
     const showTeam = team || only;
-    const seasonShow = (season, items) => showTeam && season && items.some(g => g.count)
-      ? h('button', { type: 'button', class: 'season-show', text: '▶ Slideshow', title: `Play the curated photos of ${showTeam.name}, ${season}`,
-          onclick: (e) => { e.preventDefault(); e.stopPropagation(); openTeamShow(showTeam.name, season); } })
-      : null;
     // showing one team's galleries dresses the page in that team's logo and colours
     setTeamLook(team);
     const shown = team ? all.filter(g => ofTeam(g, team)) : all;
-    // the server sends the galleries grouped by season, newest season first; a heading starts where the season changes
-    const groups = [];
+    // The server sends the galleries grouped by season, newest season first. Inside a season, each roster (a team's season,
+    // set under Settings, Teams) gets its own heading, so the high school team and the club team of the same season are not
+    // mixed: "East Ridge Varsity 26/27", "OCSS Clermont U15 · 26/27". Galleries without a team are listed under the season
+    // alone. With one team picked, the headings are just its seasons. Rosters appear in the home page order.
+    const groups = [], byKey = new Map();
     for (const g of shown) {
-      const last = groups[groups.length - 1];
-      if (last && last.season === (g.season || '')) last.items.push(g); else groups.push({ season: g.season || '', items: [g] });
+      const season = g.season || '', t = !team && season && g.team ? g.team : null;   // seasons off: one list
+      const k = (t ? key(t.name) : '') + '|' + season.toLowerCase();
+      let x = byKey.get(k);
+      if (!x) {
+        byKey.set(k, x = { season, team: t, label: t ? rosterLabel(t.name, season) : season, key: k, items: [] });
+        groups.push(x);
+      }
+      x.items.push(g);
     }
+    // a heading's slideshow plays that roster (or, with one team picked or on the site, that season of the team)
+    const groupShow = (x) => {
+      const t = x.team || showTeam;
+      return t && x.season && x.items.some(g => g.count)
+        ? h('button', { type: 'button', class: 'season-show', text: '▶ Slideshow', title: `Play the curated photos of ${rosterLabel(t.name, x.season)}`,
+            onclick: (e) => { e.preventDefault(); e.stopPropagation(); openTeamShow(t.name, x.season); } })
+        : null;
+    };
     if (!shown.length) return list.replaceChildren(h('p', { class: 'muted', text: 'No public galleries for this team yet.' }));
-    if (groups.length === 1 && !groups[0].season) return list.replaceChildren(h('div', { class: 'cards' }, shown.map(card)));
-    if (groups.length === 1) return list.replaceChildren(h('h2', { class: 'season-head' }, groups[0].season, seasonShow(groups[0].season, groups[0].items)), h('div', { class: 'cards' }, shown.map(card)));
-    // this season is open; earlier seasons start folded so the newest games are at the top, and stay as the visitor left them
-    list.replaceChildren(...groups.map((x, i) => {
-      return h('details', { class: 'season', open: i === 0, 'data-remember': 'season:' + x.season.toLowerCase() },
-        h('summary', {}, h('span', { class: 'season-name', text: x.season }), h('span', { class: 'muted', text: x.items.length === 1 ? '1 gallery' : `${x.items.length} galleries` }), seasonShow(x.season, x.items)),
+    if (groups.length === 1 && !groups[0].label) return list.replaceChildren(h('div', { class: 'cards' }, shown.map(card)));
+    if (groups.length === 1) return list.replaceChildren(h('h2', { class: 'season-head' }, teamBadge(groups[0].team), groups[0].label, groupShow(groups[0])), h('div', { class: 'cards' }, shown.map(card)));
+    // the newest season is open (every roster of it); earlier seasons start folded so the newest games are at the top,
+    // and each heading stays as the visitor left it
+    const current = groups[0].season.toLowerCase();
+    list.replaceChildren(...groups.map((x) => {
+      return h('details', { class: 'season', open: x.season.toLowerCase() === current, 'data-remember': (x.team ? 'roster:' : 'season:') + x.key },
+        h('summary', {}, teamBadge(x.team), h('span', { class: 'season-name', text: x.label || 'Other galleries' }), h('span', { class: 'muted', text: x.items.length === 1 ? '1 gallery' : `${x.items.length} galleries` }), groupShow(x)),
         h('div', { class: 'cards' }, x.items.map(card)));
     }));
   };

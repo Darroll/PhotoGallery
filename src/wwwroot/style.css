@@ -387,6 +387,10 @@ button.on { border-color: #ff5a6e; color: #ff5a6e; }
 
 /* license agreement */
 .license-page { max-width: 760px; margin: 30px auto; padding: 0 16px; }
+.howto-step { margin: 22px 0; }
+.howto-step h2 { display: flex; align-items: center; gap: 10px; font-size: 19px; margin: 0 0 6px; }
+.howto-step p { margin: 6px 0 6px 38px; line-height: 1.5; }
+.howto-n { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-fg, #fff); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
 .license-text { white-space: pre-wrap; line-height: 1.55; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; }
 .license-agree { margin: 6px 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .license-agree .sheet-row { align-items: flex-start; font-size: 14px; }
@@ -900,4 +904,5 @@ details.section > .help-note { margin: 0 16px 8px; }
 @media (max-width: 700px) { .show-bar-title { flex-basis: 100%; } .show-card { bottom: 130px; } }
 .season-show { margin-left: auto; font-size: 13px; padding: 4px 10px; }
 .season-head { display: flex; align-items: baseline; gap: 10px; }
+details.season > summary .team-badge, .season-head .team-badge { width: 24px; height: 24px; align-self: center; }
 .team-show { margin-left: 4px; }

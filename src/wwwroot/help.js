@@ -15,7 +15,8 @@
   // ---------------------------------------------------------------- texts
   // One short intro at the top of each page, by page id (see pageId below).
   const PAGES = {
-    home: 'The home page lists the public galleries, newest season first. Earlier seasons are folded away: tap a season to open it. Tap a gallery to see its photos. Use the search box to find photos by what is in them, a player, a place or a date.',
+    home: 'The home page lists the public galleries, newest season first, with a heading for each roster: a team\'s season, as set up under Teams (the high school team and the club team of the same season each get their own). Earlier seasons are folded away: tap a heading to open it. Tap a gallery to see its photos. Use the search box to find photos by what is in them, a player, a place or a date.',
+    'how-to': 'A short guide for parents: find your player\'s photos, heart the ones you like and save them to your phone.',
     gallery: 'A gallery holds the photos of one game or event. Tap a photo to see it large. Use the buttons below to play a slideshow, pick favorites, choose a player to see only her photos, or download and save photos to your phone.',
     search: 'Search looks through every gallery you can open: titles, places, dates, tags, player numbers and the short descriptions of each photo ("header in the rain"). Use Filters to narrow it to a place, a month or a tag.',
     likes: 'Every photo you have hearted, across all galleries. Hearts are kept in this browser, so they show on this phone or computer only. Tap a photo to open it in its gallery.',
@@ -51,6 +52,12 @@
     'admin-settings-cache': 'The smaller copies (thumbnails and download sizes) the site makes of each photo. Clean up or rebuild them here.',
     'admin-setup': 'A short guided setup for a new site. Every step can be skipped and changed later in Settings.',
   };
+
+  // The parent how-to, shown with help on above the home and gallery pages. It is the only note with a link in it.
+  const HOWTO_PAGES = new Set(['home', 'gallery']);
+  const HOWTO = '<b>New here? Three steps.</b> 1. In a game, tap your player\'s number in the Players row to see only her photos. ' +
+    '2. Tap the heart on the ones you like (My likes lists them from every game). 3. Tap Select, pick photos, then Save to phone, ' +
+    'or use Save all photos of her. <a href="/how-to">Read the parent how-to</a>';
 
   // Section titles and headings.
   const SECTIONS = {
@@ -143,6 +150,8 @@
     'header:sign out': 'Signs you out on this browser.',
     'footer:subscribe': 'Get an email when new galleries or photos are added. You confirm from the email first, and every email has a link to stop.',
     'footer:your email address': 'The address the new-photo emails go to.',
+    'footer:how to': 'A short guide for parents: find your player, heart photos and save them to your phone.',
+    'back to galleries': 'Back to the home page and its list of galleries.',
     'footer:license': 'The terms for using and sharing the photos.',
     'footer:privacy': 'What this site keeps about visitors, and how to ask about it.',
     'sheet:license agree': 'Downloads start once you tick that you agree to the license. Your answer is remembered in this browser.',
@@ -745,6 +754,12 @@
         if (h1 && visible(h1)) { const [a] = anchorFor(h1, main); put(a, 'after', { text: intro, page: true }); }
         else put(main, 'prepend', { text: intro, page: true });
       }
+      // the parent how-to in three steps, with a link to the full guide, on the pages parents start from
+      if (app && HOWTO_PAGES.has(page)) {
+        const main = app.querySelector('h1');
+        const line = { html: HOWTO, page: true, text: HOWTO };
+        if (main && visible(main)) { const [a] = anchorFor(main, app); put(a, 'after', line); } else put(app, 'prepend', line);
+      }
       const roots = [...document.querySelectorAll('#top, #app, #foot, #lightbox:not(.hidden), .sheet-backdrop')];
       for (const root of roots) {
         const area = areaOf(root), scopes = [page, area, ''].filter((s, i) => s || i === 2);
@@ -788,7 +803,7 @@
       for (const [anchor, p] of plan) {
         for (const mode of ['before', 'after', 'prepend']) {
           const lines = p[mode]; if (!lines || !lines.length) continue;
-          const html = lines.map(l => (l.label && lines.length > 1 ? '<b>' + esc(l.label) + '</b> ' : '') + esc(l.text)).join('<br>');
+          const html = lines.map(l => l.html || ((l.label && lines.length > 1 ? '<b>' + esc(l.label) + '</b> ' : '') + esc(l.text))).join('<br>');
           const where = mode === 'before' ? anchor.previousElementSibling : mode === 'after' ? anchor.nextElementSibling : anchor.firstElementChild;
           if (where && where.classList.contains('help-note') && where._html === html) { keep.add(where); continue; }
           const n = document.createElement('div');
