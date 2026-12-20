@@ -197,6 +197,9 @@ public class MigrationTests : IDisposable
     /// </summary>
     static void AsBaseline(AppDb db)
     {
+        // face search (2.19.0) first: its tables point at Photos and Players
+        foreach (var t in new[] { "FaceAgreements", "FaceChildren", "FaceEvents", "FaceParents", "FacePrints", "FaceScans" })
+            db.Database.ExecuteSqlRaw($"DROP TABLE \"{t}\"");
         db.Database.ExecuteSqlRaw("DROP INDEX \"IX_Favorites_PhotoId_IdentityKey\"");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Favorites\" DROP COLUMN \"IdentityKey\"");
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Favorites\" DROP COLUMN \"Ip\"");

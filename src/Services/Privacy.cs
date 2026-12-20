@@ -25,6 +25,7 @@ public class PrivacySettings
         - Visitor statistics (if switched on). Page and download counts with the network address, an approximate country, the browser type and an anonymous number kept in a cookie. They are deleted automatically after the retention period the owner chose.
         - Email alerts (if you subscribed). Your email address, until you unsubscribe with the link in any message.
         - Guest uploads and caption suggestions (if you used them). The name you gave and what you sent.
+        - Face search (if the owner switched it on). Face prints worked out on this server from team photos, and for parents who use it, which child they search for and the face they picked. Its own policy, shown before anyone uses it, explains it in full.
 
         Cookies
         This site uses only cookies it needs: a sign-in cookie, and an anonymous visitor number for likes and statistics. There are no advertising or tracking cookies, and nothing is loaded from advertisers. Videos that the owner embedded load from YouTube when you play them.
@@ -101,6 +102,8 @@ public static class Privacy
         foreach (var f in await db.PlayerFollows.AsNoTracking().Select(f => f.Email).Distinct().ToListAsync()) Add(f, "", "follows a player");
         foreach (var m in await db.GroupMembers.AsNoTracking().Select(m => m.Email).Distinct().ToListAsync()) Add(m, "", "group");
         foreach (var m in await db.MailRecipients.AsNoTracking().Select(m => m.Email).ToListAsync()) Add(m, "", "parents' emails");
+        foreach (var f in await db.FaceParents.AsNoTracking().Select(f => f.Email).Distinct().ToListAsync()) Add(f, "", "face search");
+        foreach (var f in await db.FaceChildren.AsNoTracking().Where(f => f.Email != "").Select(f => f.Email).Distinct().ToListAsync()) Add(f, "", "face search");
         foreach (var g in await db.Galleries.AsNoTracking().Where(g => g.AllowedEmails != "").Select(g => g.AllowedEmails).ToListAsync())
             foreach (var e in GalleryPeople.Parse(g)) Add(e, "", "invited");
         return found.OrderBy(x => x.Key).Take(30).Select(x => (object)new { email = x.Key, name = x.Value.Name, where = x.Value.Where.OrderBy(w => w).ToArray() }).ToList();
@@ -140,6 +143,16 @@ public static class Privacy
             ["commentBlock"] = await db.CommentBlocks.AsNoTracking().Where(b => b.Email.ToLower() == email || p.Subs.Contains(b.Sub)).Select(b => new { b.Name, b.Reason, b.At }).ToListAsync(),
             ["groupMemberships"] = await db.GroupMembers.AsNoTracking().Where(m => m.Email.ToLower() == email)
                 .Join(db.PeopleGroups, m => m.GroupId, g => g.Id, (m, g) => g.Name).ToListAsync(),
+            // face search: who they are linked to and search for; the picked face prints themselves are left out (numbers, not useful to read)
+            ["faceSearch"] = new
+            {
+                linkedTo = await (from f in db.FaceParents.AsNoTracking() where f.Email == email join pl in db.Players on f.PlayerId equals pl.Id join t in db.Teams on pl.TeamId equals t.Id
+                                  select new { team = t.Name, season = t.Season, number = pl.Number, f.CreatedAt }).ToListAsync(),
+                children = await db.FaceChildren.AsNoTracking().Where(c => c.Email == email || keys.Contains(c.OwnerKey))
+                    .Select(c => new { c.PlayerId, c.Label, facesPicked = c.Prints.Length / (FaceEngine.PrintLength * 4), pickedInPhotos = c.PickedIn, c.CreatedAt, c.PickedAt }).ToListAsync(),
+                agreed = await db.FaceAgreements.AsNoTracking().Where(a => a.Email == email || keys.Contains(a.OwnerKey)).Select(a => new { a.Version, a.At }).ToListAsync(),
+                log = await db.FaceEvents.AsNoTracking().Where(e => e.Email == email || keys.Contains(e.OwnerKey)).OrderBy(e => e.At).Select(e => new { e.At, e.Action, e.Detail }).ToListAsync(),
+            },
             ["queuedEmails"] = await db.EmailOutbox.AsNoTracking().Where(m => m.ToAddr.ToLower() == email).Select(m => new { m.Subject, m.CreatedAt, m.SentAt, m.Failed }).ToListAsync(),
         };
         var invited = new List<string>();
@@ -182,6 +195,10 @@ public static class Privacy
         // a "stop these emails" stays, so the address is never emailed again; otherwise the record goes
         other += await db.MailRecipients.Where(r => r.Email == email && r.StoppedAt == null).ExecuteDeleteAsync();
         other += await db.EmailOutbox.Where(m => m.ToAddr.ToLower() == email).ExecuteDeleteAsync();
+        other += await db.FaceChildren.Where(c => c.Email == email || keys.Contains(c.OwnerKey)).ExecuteDeleteAsync();
+        other += await db.FaceParents.Where(f => f.Email == email).ExecuteDeleteAsync();
+        other += await db.FaceAgreements.Where(a => a.Email == email || keys.Contains(a.OwnerKey)).ExecuteDeleteAsync();
+        await db.FaceEvents.Where(e => e.Email == email || keys.Contains(e.OwnerKey)).ExecuteDeleteAsync();
         if (removeBlock) other += await db.CommentBlocks.Where(b => b.Email.ToLower() == email || p.Subs.Contains(b.Sub)).ExecuteDeleteAsync();
         var blockKept = !removeBlock && await db.CommentBlocks.AnyAsync(b => b.Email.ToLower() == email || p.Subs.Contains(b.Sub));
         var accounts = await db.Users.Where(u => u.Email.ToLower() == email || p.Subs.Contains(u.Sub)).ExecuteDeleteAsync();

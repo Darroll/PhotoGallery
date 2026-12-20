@@ -12,6 +12,9 @@ namespace PhotoGallery.Tests;
 /// <summary>Lets a test act as a signed-in account by sending X-Test-Sub (a real sign-in needs a live identity provider).</summary>
 public class UserFactory : AppFactory
 {
+    public UserFactory() { }
+    protected UserFactory(Dictionary<string, string?> extra) : base(extra) { }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);

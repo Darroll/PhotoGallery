@@ -2,6 +2,16 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.19.0
+
+Includes 2.18.0 (burst culler).
+
+- **Face search: a parent finds their own child's photos by her face,** including photos where her number cannot be seen. A new **Find my child** page (header link, only for people allowed to use it) asks the parent to read and agree to the face search policy, then to tap her face in a few photos already tagged with her. After that it lists every photo with her face, gallery by gallery, that the parent can already open. Tapping a photo opens it in its gallery to save or download.
+- **Everything runs on your server.** Two small open models (YuNet, MIT licence, finds faces; SFace, Apache 2.0, makes a 128-number "face print") run inside the container with ONNX Runtime. No photo or face print is sent anywhere. Face prints are made in the background for galleries in scope and deleted with their photo.
+- **Off by default, strict by default, every rule adjustable** in **Settings, Face search**: who can use it (only parents you link to their child, the default; anyone on a team season's parents' list; or any visitor), only signed-in visitors (on), children per sign-in (1), her face must be picked in photos already tagged with her (on), parents can change what they picked (off: only you can reset it), agree to the policy first (on, and again when its text changes), how alike faces must be, which galleries are looked at (team galleries), smallest face size, and a log of who searched. The policy text is editable and a default is provided.
+- **Turning face search off deletes every face print and every face parents picked** straight away. Results never include unlisted galleries, galleries the parent is not invited to, or expired ones. Privacy, find or delete a person now covers face search too.
+- **Needs attention:** nothing, unless you want it: face search stays off until you turn it on. Before turning it on, link each parent (Settings, Face search, Parents) with the email they sign in with, and read the policy. Visitors need single sign-on (Settings, Sign-in) for the default rules. The container image is about 60 MB larger (the face models and ONNX Runtime).
+
 ## 2.18.0
 
 - **Burst culler: keep the best shot of each burst.** Each gallery's settings have a new **Bursts** section. **Find bursts** groups shots taken a moment apart that look nearly the same, suggests the sharpest one to keep, and lets you click any photo to switch it between Keep and Set aside before you save. Set-aside photos are hidden from visitors everywhere (gallery, slideshow, ZIPs, counts, player pages and emails), skipped by the player check and descriptions, and can be brought back one by one or all at once. Your files are never touched.

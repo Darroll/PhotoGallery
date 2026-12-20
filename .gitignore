@@ -9,3 +9,6 @@ wmcrop.png
 # Personal deploy settings and private templates stay on this machine
 .deploy.env
 unraid/*.private
+
+# face search print model: downloaded by the Dockerfile (37 MB), not kept in git
+src/face-models/face_recognition_sface_2021dec.onnx

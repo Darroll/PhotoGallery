@@ -346,6 +346,7 @@ async function route(force = false) {
   if (parts[0] === 'search') return viewSearch(app);
   if (parts[0] === 'likes') return viewLikes(app);
   if (parts[0] === 'players') return viewMyPlayers(app);
+  if (parts[0] === 'faces') return viewFaces(app);
   if (parts[0] === 'player' && parts[1]) return viewPlayerPage(app, decodeURIComponent(parts[1]));
   if (parts[0] === 'expired') document.title = 'Link unavailable - ' + site.title;
   if (parts[0] === 'expired') return app.append(h('div', { class: 'center' }, h('h1', { text: 'Link unavailable' }), h('p', { class: 'sub', text: 'This share link has expired or was revoked.' })));
@@ -360,7 +361,7 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest && e.target.closest('a[href]');
   if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank' || a.hasAttribute('download')) return;
   const href = a.getAttribute('href');
-  if (href === '/' || /^\/(g|admin|expired|license|privacy|search|likes|player)(\/|$)/.test(href)) {
+  if (href === '/' || /^\/(g|admin|expired|license|privacy|search|likes|player|players|faces)(\/|$)/.test(href)) {
     e.preventDefault();
     if (dirtyGuard && !dirtyGuard()) return;
     go(href);
@@ -451,6 +452,164 @@ async function viewMyPlayers(app) {
   }
 }
 
+// ---------- face search ----------
+// A parent picks their child's face once, in photos already tagged with her (by default), and then sees every photo with
+// her face that they can already open. The admin decides who may use it and how (Settings, Face search); the server
+// enforces every rule, this page only explains them.
+async function viewFaces(app) {
+  document.title = 'Find my child - ' + site.title;
+  app.append(h('h1', { text: 'Find my child' }));
+  const r = await api('/api/faces');
+  if (!r.ok) return app.append(h('p', { class: 'err', text: r.status === 429 ? 'Too many tries. Wait a minute and reload.' : 'Could not load face search.' }));
+  const d = r.data;
+  if (d.problem) {
+    app.append(h('p', { text: d.message }));
+    if (d.problem === 'signin' && me && me.sso) app.append(h('p', {}, h('a', { class: 'btn primary', href: '/auth/login?next=/faces', text: 'Sign in' })));
+    if (d.policy) app.append(facePolicy(d.policy, false));
+    return;
+  }
+  if (!d.agreed) {
+    const ok = h('input', { type: 'checkbox' });
+    const msg = h('span', { class: 'muted', role: 'status' });
+    const go = h('button', { class: 'primary', text: 'Agree and continue', disabled: true, onclick: async () => {
+      go.disabled = true;
+      const res = await api('/api/faces/agree', { method: 'POST', body: { version: d.policy.version } });
+      if (!res.ok) { msg.textContent = aiErr(res); go.disabled = false; return; }
+      app.replaceChildren(); viewFaces(app);
+    } });
+    ok.addEventListener('change', () => { go.disabled = !ok.checked; });
+    app.append(h('p', { class: 'muted', text: 'Face search finds photos of your child by her face. Please read how it works and what is kept first.' }),
+      facePolicy(d.policy, true),
+      h('div', { class: 'row' }, h('label', {}, ok, ' I am this child\'s parent or guardian, and I agree to this policy')),
+      h('div', { class: 'row' }, go, msg));
+    return;
+  }
+  app.append(h('p', { class: 'muted', text: 'Only photos you can already open on this site are searched. ' + (d.canChange ? '' : 'Once you save her face, only the site owner can change it.') }));
+  for (const c of d.children) app.append(faceChild(c, d));
+  if (!d.children.length && !d.choices.length && !d.canAddOwn) app.append(h('p', { text: 'There is no child to search for yet. Ask the site owner to set this up.' }));
+  if (d.choices.length) {
+    const sel = h('select', { 'aria-label': 'Your child' }, d.choices.map(c => h('option', { value: c.playerId, text: c.label })));
+    const msg = h('span', { class: 'muted', role: 'status' });
+    app.append(h('section', { class: 'likes-group face-add' }, h('h2', { text: d.children.length ? 'Add another child' : 'Who is your child?' }),
+      h('p', { class: 'muted', text: `You can search for ${d.maxChildren === 1 ? 'one child' : 'up to ' + d.maxChildren + ' children'}.` + (d.canChange ? '' : ' Pick carefully: only the site owner can change it later.') }),
+      h('div', { class: 'row' }, sel, h('button', { class: 'primary', text: 'This is my child', onclick: async () => {
+        const res = await api('/api/faces/children', { method: 'POST', body: { playerId: Number(sel.value) } });
+        if (!res.ok) { msg.textContent = aiErr(res); return; }
+        app.replaceChildren(); viewFaces(app);
+      } }), msg)));
+  }
+  if (d.canAddOwn) {
+    const name = h('input', { type: 'text', maxlength: 40, placeholder: 'My daughter', 'aria-label': 'What to call her' });
+    const msg = h('span', { class: 'muted', role: 'status' });
+    app.append(h('section', { class: 'likes-group face-add' }, h('h2', { text: d.children.length ? 'Add another child' : 'Add your child' }),
+      h('div', { class: 'row' }, name, h('button', { class: 'primary', text: 'Add', onclick: async () => {
+        const res = await api('/api/faces/children', { method: 'POST', body: { label: name.value } });
+        if (!res.ok) { msg.textContent = aiErr(res); return; }
+        app.replaceChildren(); viewFaces(app);
+      } }), msg)));
+  }
+  app.append(facePolicy(d.policy, false));
+}
+
+function facePolicy(p, open) {
+  return h('details', { class: 'face-policy', open: open || false, 'data-remember': 'off' }, h('summary', { text: p.title }), h('div', { class: 'license-text', text: p.text }));
+}
+
+// One child: pick her face if it is not picked yet, else her photos.
+function faceChild(c, d) {
+  const box = h('section', { class: 'likes-group face-child' });
+  const redraw = (nc) => { Object.assign(c, nc || {}); box.replaceChildren(...faceChildBody(c, d, redraw)); };
+  redraw();
+  return box;
+}
+
+function faceChildBody(c, d, redraw) {
+  const head = h('div', { class: 'row likes-head' }, h('h2', { text: c.label }), h('span', { class: 'grow' }),
+    d.canChange && c.picks ? h('button', { text: 'Pick her face again', onclick: () => { c.repick = true; redraw(); } }) : null,
+    d.canChange ? h('button', { class: 'danger', text: 'Remove', onclick: async () => {
+      if (!confirm(`Stop searching for ${c.label}? Her picked face is deleted.`)) return;
+      const res = await api('/api/faces/children/' + c.id, { method: 'DELETE' });
+      if (!res.ok) { toast(aiErr(res)); return; }
+      const app = $('#app'); app.replaceChildren(); viewFaces(app);
+    } }) : null);
+  if (!c.picks || c.repick) return [head, facePicker(c, d, redraw)];
+  const out = h('div', {}, h('p', { class: 'muted', text: 'Looking for her photos…' }));
+  api(`/api/faces/children/${c.id}/photos`).then(res => {
+    if (!res.ok) { out.replaceChildren(h('p', { class: 'err', text: aiErr(res) })); return; }
+    const r = res.data;
+    out.replaceChildren(
+      h('p', { class: 'muted', text: r.count ? `${plural(r.count, 'photo')} with her face, in ${r.galleries.length === 1 ? '1 gallery' : r.galleries.length + ' galleries'}.` : 'No photos with her face yet.' }),
+      r.scanning ? h('p', { class: 'muted', text: 'Some photos are still being looked at. Check back later for more.' }) : null,
+      h('p', { class: 'muted face-note', text: 'Face search can miss photos, and now and then shows another child. Tap a photo to open it in its gallery.' }),
+      ...r.galleries.map(g => h('section', { class: 'pp-game' },
+        h('div', { class: 'row likes-head' }, h('h3', {}, h('a', { href: '/g/' + encodeURIComponent(g.slug), text: g.title })), h('span', { class: 'grow' }), h('span', { class: 'muted', text: plural(g.photos.length, 'photo') })),
+        eventLine(g) ? h('p', { class: 'muted pp-when', text: eventLine(g) }) : null,
+        h('div', { class: 'likes-grid pp-grid' }, g.photos.map(p =>
+          h('a', { class: 'like-ph', href: `/g/${encodeURIComponent(g.slug)}/p/${p.id}`, title: p.name },
+            h('img', { src: `/img/${p.id}/thumb`, alt: p.name, loading: 'lazy' })))))));
+  });
+  return [head, out];
+}
+
+// Photos to pick her face in. Tapping a face marks it as hers (one face per photo); several from different photos match better.
+function facePicker(c, d, redraw) {
+  const chosen = new Map();   // photo id -> face id
+  const wrap = h('div', { class: 'face-picker' });
+  const grid = h('div', { class: 'face-grid' });
+  const count = h('span', { class: 'muted', role: 'status' });
+  const save = h('button', { class: 'primary', text: 'Save her face', disabled: true });
+  const more = h('button', { text: 'More photos', hidden: true });
+  const hint = h('span');
+  let before = null;
+  const sync = () => {
+    save.disabled = chosen.size === 0;
+    count.textContent = chosen.size ? `${plural(chosen.size, 'photo')} picked (up to ${d.maxPicks})` : 'Tap her face in one or more photos.';
+  };
+  const load = async () => {
+    more.hidden = true;
+    const res = await api(`/api/faces/children/${c.id}/pick` + (before ? '?before=' + before : ''));
+    if (!res.ok) { grid.append(h('p', { class: 'err', text: aiErr(res) })); return; }
+    const r = res.data;
+    hint.textContent = r.tagged ? 'These are photos already tagged with her. ' : '';
+    if (!r.photos.length && !before) {
+      grid.append(h('p', { text: r.tagged ? 'There are no tagged photos of her with a face to pick yet.' : 'There are no photos with faces to pick from yet.' }),
+        r.scanning ? h('p', { class: 'muted', text: 'Photos are still being looked at for faces. Check back later.' }) : null);
+      return;
+    }
+    for (const p of r.photos) {
+      const fig = h('div', { class: 'face-photo' }, h('img', { src: `/img/${p.id}/view`, alt: p.name, loading: 'lazy' }));
+      fig.style.aspectRatio = `${p.w || 3} / ${p.h || 2}`;   // set through the style object: the site's CSP blocks style attributes
+      for (const f of p.faces || []) {
+        const b = h('button', { type: 'button', class: 'face-box', 'aria-label': 'This is her', title: 'This is her' });
+        Object.assign(b.style, { left: f.x * 100 + '%', top: f.y * 100 + '%', width: f.w * 100 + '%', height: f.h * 100 + '%' });
+        b.addEventListener('click', () => {
+          if (chosen.get(p.id) === f.id) chosen.delete(p.id);
+          else if (chosen.size >= d.maxPicks && !chosen.has(p.id)) { toast(`Pick up to ${d.maxPicks} faces.`); return; }
+          else chosen.set(p.id, f.id);
+          for (const x of fig.querySelectorAll('.face-box')) x.classList.toggle('on', x === b && chosen.get(p.id) === f.id);
+          sync();
+        });
+        fig.append(b);
+      }
+      grid.append(h('figure', { class: 'face-fig' }, fig, h('figcaption', { class: 'muted', text: p.gallery })));
+    }
+    before = r.more; more.hidden = !r.more;
+  };
+  more.addEventListener('click', load);
+  save.addEventListener('click', async () => {
+    if (!d.canChange && !confirm('Save these as her face? Only the site owner can change it afterwards.')) return;
+    save.disabled = true;
+    const res = await api(`/api/faces/children/${c.id}/pick`, { method: 'POST', body: { faceIds: [...chosen.values()] } });
+    if (!res.ok) { toast(aiErr(res)); save.disabled = false; return; }
+    redraw({ ...res.data, repick: false });
+  });
+  wrap.append(h('p', {}, c.picks && c.repick ? 'Pick her face again. ' : 'First, show us her face. ',
+      hint, 'Tap the box around her face. Picking her in a few different photos finds more.'),
+    grid, h('div', { class: 'row' }, more), h('div', { class: 'row face-save' }, save, count));
+  sync(); load();
+  return wrap;
+}
+
 // ---------- a player's photo page ----------
 // Every photo of one girl in the site's public galleries, all her games and seasons, newest first. Anyone with the link can
 // open it, so a parent can send it to grandparents. Tapping a photo opens it in its gallery, filtered to her.
@@ -530,6 +689,7 @@ function renderHeader() {
       signinFailed ? h('span', { class: 'chip warn', text: 'Sign-in failed' }) : null,
       m.likes > 0 ? h('a', { href: '/likes', text: '♥ My likes' }) : null,
       m.follow ? h('a', { href: '/players', text: '★ My players' }) : null,
+      m.faces ? h('a', { href: '/faces', text: '☺ Find my child' }) : null,
       m.admin || !m.sso ? h('a', { href: '/admin', text: 'Admin' }) : null,
       m.sso && m.signedIn ? h('span', { class: 'who', text: m.name || 'Signed in' }) : null,
       m.sso ? (m.signedIn ? h('a', { href: '/auth/logout', text: 'Sign out' }) : h('a', { href: '/auth/login?next=' + next, text: 'Sign in' })) : null,

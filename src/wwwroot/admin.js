@@ -28,6 +28,7 @@ const adminNav = [
   { href: '/admin/settings/sso', key: 'settings/sso', label: 'Sign-in (SSO)' },
   { href: '/admin/settings/ai', key: 'settings/ai', label: 'Automatic tagging' },
   { href: '/admin/settings/teams', key: 'settings/teams', label: 'Teams' },
+  { href: '/admin/settings/faces', key: 'settings/faces', label: 'Face search' },
   { href: '/admin/settings/presets', key: 'settings/presets', label: 'Gallery presets' },
   { href: '/admin/settings/bursts', key: 'settings/bursts', label: 'Bursts' },
   { href: '/admin/settings/library', key: 'settings/library', label: 'Library and schedule' },
@@ -501,7 +502,7 @@ async function presetsPanel() {
 
 async function viewSettings(app, section) {
   document.title = 'Site settings - ' + site.title;
-  const titles = { general: 'Site and appearance', watermark: 'Watermark', review: 'Caption suggestions', tags: 'Tags', groups: 'Groups', license: 'License', privacy: 'Privacy', 'visitor-stats': 'Visitor tracking', email: 'Email alerts', sso: 'Sign-in (SSO)', cache: 'Thumbnail cache', library: 'Library and schedule', ai: 'Automatic tagging', teams: 'Teams', presets: 'Gallery presets', bursts: 'Bursts' };
+  const titles = { general: 'Site and appearance', watermark: 'Watermark', review: 'Caption suggestions', tags: 'Tags', groups: 'Groups', license: 'License', privacy: 'Privacy', 'visitor-stats': 'Visitor tracking', email: 'Email alerts', sso: 'Sign-in (SSO)', cache: 'Thumbnail cache', library: 'Library and schedule', ai: 'Automatic tagging', teams: 'Teams', faces: 'Face search', presets: 'Gallery presets', bursts: 'Bursts' };
   if (!titles[section]) section = 'general';
   const main = await adminPage(app, 'settings/' + section, titles[section]);
   if (!main) return;
@@ -518,9 +519,120 @@ async function viewSettings(app, section) {
   if (section === 'library') return main.append(await libraryPanel());
   if (section === 'ai') return main.append(await visionPanel());
   if (section === 'teams') return main.append(await teamsPanel());
+  if (section === 'faces') return main.append(...await facesPanels());
   if (section === 'presets') return main.append(await presetsPanel());
   if (section === 'bursts') return main.append(await burstSettingsPanel());
   main.append(cachePanel());
+}
+
+// ---------- face search ----------
+// Who may use face search and how, the parents linked to their children, the children parents picked, and a log.
+// Turning it off deletes every face print and picked face, as its policy promises.
+async function facesPanels() {
+  const r = await api('/api/admin/faces');
+  if (!r.ok) return [h('div', { class: 'panel' }, h('p', { class: 'err', text: 'Could not load face search.' }))];
+  const d = r.data, s = d.settings, st = d.status;
+  const reload = async () => { const app = $('#app'); app.replaceChildren(); await viewSettings(app, 'faces'); };
+  const sel = (value, opts) => h('select', {}, opts.map(([v, t]) => h('option', { value: v, text: t, selected: v === value })));
+  const enabled = h('input', { type: 'checkbox', checked: s.enabled });
+  const who = sel(s.who, [['linked', 'Only parents I link to their child (below)'], ['parents', 'Anyone on a team\'s parents list, for a player on that roster'], ['everyone', 'Any visitor, for a face they pick']]);
+  const signIn = h('input', { type: 'checkbox', checked: s.requireSignIn });
+  const max = h('input', { type: 'number', min: 1, max: 10, value: s.maxChildren, class: 'num-narrow' });
+  const tagged = h('input', { type: 'checkbox', checked: s.requireTaggedPhoto });
+  const change = h('input', { type: 'checkbox', checked: s.parentsCanChange });
+  const agree = h('input', { type: 'checkbox', checked: s.requireAgreement });
+  const match = sel(s.match, [['strict', 'Strict: fewer wrong children, misses more'], ['normal', 'Normal'], ['loose', 'Loose: finds more, more wrong children']]);
+  const scope = sel(s.scope, [['team', 'Only galleries with a team'], ['all', 'Every gallery']]);
+  const minFace = h('input', { type: 'number', min: 12, max: 200, value: s.minFacePx, class: 'num-narrow' });
+  const log = h('input', { type: 'checkbox', checked: s.logSearches });
+  const ptitle = h('input', { type: 'text', value: s.policyTitle, maxlength: 100 });
+  const policy = h('textarea', { rows: 16, maxlength: d.maxPolicy, value: s.policy });
+  const msg = h('span', { class: 'muted', role: 'status' });
+  const syncSignIn = () => { signIn.disabled = who.value !== 'everyone'; if (signIn.disabled) signIn.checked = true; };
+  who.addEventListener('change', syncSignIn); syncSignIn();
+  const body = () => ({ enabled: enabled.checked, who: who.value, requireSignIn: signIn.checked, maxChildren: Number(max.value) || 1, requireTaggedPhoto: tagged.checked,
+    parentsCanChange: change.checked, requireAgreement: agree.checked, match: match.value, scope: scope.value, minFacePx: Number(minFace.value) || 28,
+    logSearches: log.checked, policyTitle: ptitle.value, policy: policy.value });
+  const saveBtn = h('button', { class: 'primary', text: 'Save', onclick: async () => {
+    const b = body();
+    if (s.enabled && !b.enabled && !confirm(`Turn face search off?\n\nEvery face print (${st.faces}) and every face parents picked (${d.children.filter(c => c.picks).length}) is deleted now. Turning it on again looks at every photo again, and parents pick again.`)) return;
+    if (!s.enabled && b.enabled && !confirm('Turn face search on?\n\nThis server starts making a face print for every face in ' + (b.scope === 'team' ? 'team galleries' : 'every gallery') + '. Nothing is sent anywhere. Check the policy below says what you will do first.')) return;
+    const res = await api('/api/admin/faces/settings', { method: 'PUT', body: b });
+    if (!res.ok) { msg.textContent = typeof res.data === 'string' ? res.data : 'Could not save'; return; }
+    toast(res.data.deleted ? `Saved. Deleted ${res.data.deleted.prints} face prints and ${res.data.deleted.children} picked faces.` : 'Saved');
+    reload();
+  } });
+  const status = !st.modelsPresent ? h('p', { class: 'err', text: `The face models are missing (${st.modelsDir}). They are part of the container image; a build made without the Dockerfile has no face search.` })
+    : st.loadError ? h('p', { class: 'err', text: st.loadError })
+    : h('p', { class: 'muted', text: s.enabled
+      ? `${st.scanned} of ${st.photos} photos looked at, ${plural(st.faces, 'face')} found` + (st.unreadable ? `, ${st.unreadable} could not be read` : '') + (st.scanned < st.photos ? '. Looking at the rest in the background.' : '.') + (st.lastError ? ' Last problem: ' + st.lastError : '')
+      : 'Off. No face prints are kept.' });
+  const rescan = s.enabled && st.modelsPresent ? h('button', { text: 'Look at every photo again', onclick: async () => {
+    if (!confirm('Delete the face prints and look at every photo again? Faces parents already picked are kept.')) return;
+    const res = await api('/api/admin/faces/rescan', { method: 'POST' });
+    toast(res.ok ? 'Started' : 'Could not start'); reload();
+  } }) : null;
+  const rules = h('div', { class: 'panel face-rules' }, h('h3', { text: 'Face search' }),
+    h('p', { class: 'muted', text: 'A parent picks their child\'s face once and then sees every photo with her face that they can already open. Faces are found and compared on this server by two small open models; no photo or face print leaves it. The defaults are the strict ones.' }),
+    status,
+    h('div', { class: 'row' }, h('label', {}, enabled, ' Face search is on')),
+    h('div', { class: 'row' }, h('label', {}, 'Who can use it ', who)),
+    h('div', { class: 'row' }, h('label', {}, signIn, ' Only signed-in visitors'), h('span', { class: 'muted', text: '(can be turned off only for "Any visitor")' })),
+    h('div', { class: 'row' }, h('label', {}, 'Children per sign-in ', max)),
+    h('div', { class: 'row' }, h('label', {}, tagged, ' Her face must be picked in a photo already tagged with her'), h('span', { class: 'muted', text: '(stops a parent picking another child)' })),
+    h('div', { class: 'row' }, h('label', {}, change, ' Parents can change the face or child they picked'), h('span', { class: 'muted', text: '(off: only you can reset it, below)' })),
+    h('div', { class: 'row' }, h('label', {}, agree, ' Parents must agree to the policy first (again when it changes)')),
+    h('div', { class: 'row' }, h('label', {}, 'How alike faces must be ', match)),
+    h('div', { class: 'row' }, h('label', {}, 'Galleries to look at ', scope)),
+    h('div', { class: 'row' }, h('label', {}, 'Skip faces smaller than ', minFace, ' pixels')),
+    h('div', { class: 'row' }, h('label', {}, log, ' Keep a log of searches and picks (below)')),
+    h('h4', { text: 'Policy' }),
+    h('p', { class: 'muted', text: 'Parents read this before they start, and can open it again from the face search page. {site}, {contact} (from Privacy), {max} and {year} are filled in. Change anything that is not true for your site; parents agree again when it changes.' }),
+    h('div', { class: 'row' }, h('label', {}, 'Title ', ptitle)), policy,
+    h('div', { class: 'row' }, saveBtn,
+      h('button', { text: 'Restore the default policy', onclick: () => { policy.value = d.defaultPolicy; msg.textContent = 'Default policy loaded. Click Save to keep it.'; } }),
+      rescan, msg));
+
+  // parents linked to their children
+  const email = h('input', { type: 'email', placeholder: 'parent@example.com', 'aria-label': 'Parent\'s email' });
+  const child = h('select', { 'aria-label': 'Child' }, d.players.map(p => h('option', { value: p.id, text: p.label })));
+  const pmsg = h('span', { class: 'muted', role: 'status' });
+  const linked = h('div', { class: 'panel' }, h('h3', { text: 'Parents' }),
+    h('p', { class: 'muted', text: s.who === 'linked' ? 'Only the people here can use face search, each for the child linked to them. Type the email address they sign in with.' : 'Not used now: "Who can use it" is not "Only parents I link". Links made here are kept for when it is.' }),
+    d.players.length ? h('div', { class: 'row' }, email, child, h('button', { class: 'primary', text: 'Link', onclick: async () => {
+      const res = await api('/api/admin/faces/parents', { method: 'POST', body: { email: email.value, playerId: Number(child.value) } });
+      if (!res.ok) { pmsg.textContent = typeof res.data === 'string' ? res.data : 'Could not link'; return; }
+      reload();
+    } }), pmsg) : h('p', { class: 'muted' }, 'Add your team\'s roster in ', h('a', { href: '/admin/settings/teams', text: 'Teams' }), ' first.'),
+    d.parents.length ? h('table', { class: 'data' }, h('tbody', {}, d.parents.map(p => h('tr', {}, h('td', { text: p.email }), h('td', { text: p.label }),
+      h('td', {}, h('button', { class: 'danger', text: 'Unlink', onclick: async () => {
+        if (!confirm(`Unlink ${p.email} from ${p.label}? The face they picked for her is deleted.`)) return;
+        const res = await api('/api/admin/faces/parents/' + p.id, { method: 'DELETE' });
+        if (res.ok) reload(); else toast('Could not unlink');
+      } })))))) : h('p', { class: 'muted', text: 'No parents linked yet.' }));
+
+  const kids = h('div', { class: 'panel' }, h('h3', { text: 'Children being searched for' }),
+    h('p', { class: 'muted', text: 'Reset deletes the face a parent picked, so they pick again (or, outside "Only parents I link", choose again).' }),
+    d.children.length ? h('table', { class: 'data' }, h('thead', {}, h('tr', {}, h('th', { text: 'Parent' }), h('th', { text: 'Child' }), h('th', { text: 'Face' }), h('th'))),
+      h('tbody', {}, d.children.map(c => h('tr', {}, h('td', { text: c.email }), h('td', { text: c.label }),
+        h('td', { text: c.picks ? `${plural(c.picks, 'photo')}, ${new Date(c.pickedAt).toLocaleDateString()}` : 'not picked yet' }),
+        h('td', {}, h('button', { text: 'Reset', onclick: async () => {
+          if (!confirm(`Reset ${c.label} for ${c.email}? The face they picked is deleted.`)) return;
+          const res = await api('/api/admin/faces/children/' + c.id, { method: 'DELETE' });
+          if (res.ok) reload(); else toast('Could not reset');
+        } }))))))
+      : h('p', { class: 'muted', text: 'Nobody has started yet.' }));
+
+  const logBox = h('div');
+  const logPanel = h('details', { class: 'panel' }, h('summary', {}, h('b', { text: 'Log' })), logBox);
+  logPanel.addEventListener('toggle', async () => {
+    if (!logPanel.open || logBox.childElementCount) return;
+    const lr = await api('/api/admin/faces/log');
+    if (!lr.ok) { logBox.append(h('p', { class: 'err', text: 'Could not load the log.' })); return; }
+    logBox.append(lr.data.length ? h('table', { class: 'data' }, h('tbody', {}, lr.data.map(e => h('tr', {},
+      h('td', { text: new Date(e.at).toLocaleString() }), h('td', { text: e.email || '' }), h('td', { text: e.action }), h('td', { class: 'muted', text: e.detail }))))) : h('p', { class: 'muted', text: 'Nothing logged yet.' }));
+  });
+  return [rules, linked, kids, logPanel];
 }
 
 // Moves site settings to another server: a file without passwords, and loading one back.
@@ -924,6 +1036,7 @@ async function privacyNoticePanel() {
       h('a', { class: 'btn', href: '/privacy', target: '_blank', rel: 'noopener', text: 'Preview' }), msg));
 }
 
+const faceCount = (d) => d.faceSearch ? d.faceSearch.linkedTo.length + d.faceSearch.children.length : 0;
 // Export or delete everything held about one person (their likes, comments, sign-in record, subscription and statistics tied to their browser).
 function personDataPanel() {
   const email = h('input', { type: 'email', placeholder: 'person@example.com', 'aria-label': 'Email address', list: 'privacy-people' });
@@ -934,7 +1047,7 @@ function personDataPanel() {
   const summary = (d) => {
     const rows = [['Accounts', d.accounts.length], ['Comments', d.comments.length], ['Comment log entries', d.commentLog.length], ['Likes', d.likes.length], ['Caption suggestions', d.captionSuggestions.length],
       ['License acceptances', d.licenseAcceptances.length], ['Subscription', d.subscription.length], ['Group memberships', d.groupMemberships.length], ['Gallery invitations', d.galleryInvitations.length],
-      ['Queued emails', d.queuedEmails.length], ['Visits tied to their browser', d.visits.length]];
+      ['Queued emails', d.queuedEmails.length], ['Face search (links and children)', faceCount(d)], ['Visits tied to their browser', d.visits.length]];
     return h('table', { class: 'data' }, h('tbody', {}, rows.map(([k, n]) => h('tr', {}, h('td', { text: k }), h('td', { text: String(n) })))));
   };
   const look = async () => {
@@ -943,7 +1056,7 @@ function personDataPanel() {
     if (!r.ok) { msg.textContent = typeof r.data === 'string' ? r.data : 'Could not look that person up.'; return; }
     const removeBlock = h('input', { type: 'checkbox' });
     const hasBlock = r.data.commentBlock.length > 0;
-    const total = ['accounts', 'comments', 'commentLog', 'likes', 'captionSuggestions', 'licenseAcceptances', 'subscription', 'groupMemberships', 'galleryInvitations', 'queuedEmails', 'visits'].reduce((n, k) => n + r.data[k].length, 0);
+    const total = ['accounts', 'comments', 'commentLog', 'likes', 'captionSuggestions', 'licenseAcceptances', 'subscription', 'groupMemberships', 'galleryInvitations', 'queuedEmails', 'visits'].reduce((n, k) => n + r.data[k].length, 0) + faceCount(r.data);
     out.replaceChildren(...[h('h4', { text: 'Held about ' + r.data.email }), total ? summary(r.data) : h('p', { text: 'Nothing is held about this address.' }),
       h('p', { class: 'muted', text: r.data.note }),
       total ? h('div', { class: 'row' },
