@@ -15,7 +15,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215201851_ParentMail";
+    public override string LastMigrationId => "20261220032805_FaceSearch";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -332,6 +332,191 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("EmailOutbox");
+            });
+
+        modelBuilder.Entity("PhotoGallery.FaceAgreement", b =>
+            {
+                b.Property<string>("OwnerKey")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("At")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Version")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("OwnerKey");
+
+                b.HasIndex("Email");
+
+                b.ToTable("FaceAgreements");
+            });
+
+        modelBuilder.Entity("PhotoGallery.FaceChild", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("OwnerKey")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("PickedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("PickedIn")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("PlayerId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<byte[]>("Prints")
+                    .IsRequired()
+                    .HasColumnType("BLOB");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Email");
+
+                b.HasIndex("OwnerKey");
+
+                b.HasIndex("PlayerId");
+
+                b.ToTable("FaceChildren");
+            });
+
+        modelBuilder.Entity("PhotoGallery.FaceEvent", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("At")
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("ChildId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Detail")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("OwnerKey")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("At");
+
+                b.ToTable("FaceEvents");
+            });
+
+        modelBuilder.Entity("PhotoGallery.FaceParent", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("PlayerId")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PlayerId");
+
+                b.HasIndex("Email", "PlayerId")
+                    .IsUnique();
+
+                b.ToTable("FaceParents");
+            });
+
+        modelBuilder.Entity("PhotoGallery.FacePrint", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<float>("H")
+                    .HasColumnType("REAL");
+
+                b.Property<int>("PhotoId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<byte[]>("Print")
+                    .IsRequired()
+                    .HasColumnType("BLOB");
+
+                b.Property<float>("Score")
+                    .HasColumnType("REAL");
+
+                b.Property<float>("W")
+                    .HasColumnType("REAL");
+
+                b.Property<float>("X")
+                    .HasColumnType("REAL");
+
+                b.Property<float>("Y")
+                    .HasColumnType("REAL");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PhotoId");
+
+                b.ToTable("FacePrints");
+            });
+
+        modelBuilder.Entity("PhotoGallery.FaceScan", b =>
+            {
+                b.Property<int>("PhotoId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("At")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Error")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Faces")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("PhotoId");
+
+                b.ToTable("FaceScans");
             });
 
         modelBuilder.Entity("PhotoGallery.Favorite", b =>
@@ -1242,6 +1427,41 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.HasIndex("GalleryId", "Time");
 
                 b.ToTable("Visits");
+            });
+
+        modelBuilder.Entity("PhotoGallery.FaceChild", b =>
+            {
+                b.HasOne("PhotoGallery.Player", null)
+                    .WithMany()
+                    .HasForeignKey("PlayerId")
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+        modelBuilder.Entity("PhotoGallery.FaceParent", b =>
+            {
+                b.HasOne("PhotoGallery.Player", null)
+                    .WithMany()
+                    .HasForeignKey("PlayerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("PhotoGallery.FacePrint", b =>
+            {
+                b.HasOne("PhotoGallery.Photo", null)
+                    .WithMany()
+                    .HasForeignKey("PhotoId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("PhotoGallery.FaceScan", b =>
+            {
+                b.HasOne("PhotoGallery.Photo", null)
+                    .WithMany()
+                    .HasForeignKey("PhotoId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("PhotoGallery.NumberSighting", b =>

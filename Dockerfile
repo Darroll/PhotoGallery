@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY src/PhotoGallery.csproj src/
@@ -12,6 +13,10 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /out .
+# face search: SFace face print model (Apache 2.0, opencv_zoo), pinned by checksum; runs on this server only
+ADD --chmod=644 --checksum=sha256:0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79 \
+    https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx \
+    /app/face-models/face_recognition_sface_2021dec.onnx
 ARG GIT_SHA=dev
 ARG BUILD_DATE=
 ENV APP_COMMIT=$GIT_SHA \

@@ -251,6 +251,12 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<PlayerFollow> PlayerFollows => Set<PlayerFollow>();
     public DbSet<Athlete> Athletes => Set<Athlete>();
     public DbSet<MailRecipient> MailRecipients => Set<MailRecipient>();
+    public DbSet<FacePrint> FacePrints => Set<FacePrint>();
+    public DbSet<FaceScan> FaceScans => Set<FaceScan>();
+    public DbSet<FaceParent> FaceParents => Set<FaceParent>();
+    public DbSet<FaceChild> FaceChildren => Set<FaceChild>();
+    public DbSet<FaceEvent> FaceEvents => Set<FaceEvent>();
+    public DbSet<FaceAgreement> FaceAgreements => Set<FaceAgreement>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -303,6 +309,18 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<PlayerFollow>().HasIndex(f => f.Token).IsUnique();
         b.Entity<MailRecipient>().HasKey(r => r.Email);
         b.Entity<MailRecipient>().HasIndex(r => r.Token).IsUnique();
+        b.Entity<FacePrint>().HasOne<Photo>().WithMany().HasForeignKey(f => f.PhotoId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<FacePrint>().HasIndex(f => f.PhotoId);
+        b.Entity<FaceScan>().HasKey(f => f.PhotoId);
+        b.Entity<FaceScan>().HasOne<Photo>().WithMany().HasForeignKey(f => f.PhotoId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<FaceParent>().HasOne<Player>().WithMany().HasForeignKey(f => f.PlayerId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<FaceParent>().HasIndex(f => new { f.Email, f.PlayerId }).IsUnique();
+        b.Entity<FaceChild>().HasOne<Player>().WithMany().HasForeignKey(f => f.PlayerId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<FaceChild>().HasIndex(f => f.OwnerKey);
+        b.Entity<FaceChild>().HasIndex(f => f.Email);
+        b.Entity<FaceEvent>().HasIndex(f => f.At);
+        b.Entity<FaceAgreement>().HasKey(f => f.OwnerKey);
+        b.Entity<FaceAgreement>().HasIndex(f => f.Email);
         b.Entity<ShareLink>().HasOne(l => l.Gallery).WithMany(g => g.Links).HasForeignKey(l => l.GalleryId).OnDelete(DeleteBehavior.Cascade);
     }
 }

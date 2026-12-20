@@ -87,6 +87,7 @@ class AppSettings
     public TuningSettings Tuning { get; set; } = new();
     public VisionSettings Vision { get; set; } = new();
     public FollowSettings Follow { get; set; } = new();
+    public FaceSearchSettings FaceSearch { get; set; } = new();
     public PresetSettings Presets { get; set; } = new();
 }
 
@@ -337,6 +338,21 @@ public class SettingsService
         }
     }
 
+    public FaceSearchSettings FaceSearch
+    {
+        get { lock (gate) return (data.FaceSearch ?? new()).Sanitized(); }
+    }
+
+    public FaceSearchSettings SetFaceSearch(FaceSearchSettings s)
+    {
+        lock (gate)
+        {
+            data.FaceSearch = s.Sanitized();
+            Save();
+            return data.FaceSearch.Sanitized();
+        }
+    }
+
     public PresetSettings Presets
     {
         get { lock (gate) return (data.Presets ?? new()).Sanitized(); }
@@ -412,6 +428,8 @@ public class SettingsService
                 if (Has("Privacy")) data.Privacy = incoming.Privacy.Sanitized();
                 if (Has("Presets")) data.Presets = (incoming.Presets ?? new()).Sanitized();
                 if (Has("Follow")) data.Follow = (incoming.Follow ?? new()).Sanitized();
+                // an import never turns face search on or off: that is done on its settings page, where turning it off deletes the face data
+                if (Has("FaceSearch")) { var fs = (incoming.FaceSearch ?? new()).Sanitized(); fs.Enabled = data.FaceSearch?.Enabled ?? false; data.FaceSearch = fs; }
                 if (Has("Vision")) data.Vision = (incoming.Vision ?? new()).Sanitized(appCfg.CaptionUrl).WithStoredKeys((data.Vision ?? new()).Sanitized(appCfg.CaptionUrl));
                 if (Has("Sso"))
                 {

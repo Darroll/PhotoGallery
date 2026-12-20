@@ -37,6 +37,8 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<DescriptionService
 builder.Services.AddScoped<AccessService>();
 builder.Services.AddScoped<Scanner>();
 builder.Services.AddSingleton<GalleryScans>();
+builder.Services.AddSingleton<FaceIndexer>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<FaceIndexer>());
 builder.Services.AddHostedService<RescanService>();
 builder.Services.AddHostedService<LinkHealthService>();
 builder.Services.AddSingleton<BackupService>();
@@ -74,8 +76,9 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("subscribe", c => Per(c, 5));
     o.AddPolicy("suggest", c => Per(c, 10));
     o.AddPolicy("follow", c => Per(c, 60));
+    o.AddPolicy("faces", c => Per(c, 90));
     o.AddPolicy("feedback", c => Per(c, 10));
-    o.AddPolicy("upload", c => Per(c, 30));
+    o.AddPolicy("upload", c => Per(c, 90));
     o.AddPolicy("viewed", c => Per(c, 240));
     o.AddPolicy("comment", c => Per(c, 150));   // a flood guard per address; the per-person limit is in CommentApi
     // one ZIP at a time per visitor, and a few concurrent single downloads
@@ -160,7 +163,7 @@ string AssetVersion()
     return Convert.ToHexString(sha.Hash!)[..10].ToLowerInvariant();
 }
 static bool IsAppRoute(PathString p) =>
-    p.Value is "/" or "/index.html" or "/admin" or "/expired" or "/license" or "/privacy" or "/search" or "/likes" or "/players" || p.StartsWithSegments("/g") || p.StartsWithSegments("/player") || p.StartsWithSegments("/admin");
+    p.Value is "/" or "/index.html" or "/admin" or "/expired" or "/license" or "/privacy" or "/search" or "/likes" or "/players" or "/faces" || p.StartsWithSegments("/g") || p.StartsWithSegments("/player") || p.StartsWithSegments("/admin");
 var indexHtml = File.ReadAllText(Path.Combine(webRoot, "index.html")).Replace("__V__", AssetVersion());
 app.Use(async (ctx, next) =>
 {
@@ -208,6 +211,7 @@ PlayerApi.Map(app);
 PhotoPlayersApi.Map(app);
 FollowApi.Map(app);
 PlayerPageApi.Map(app);
+FaceSearchApi.Map(app);
 PresetApi.Map(app);
 GroupApi.Map(app);
 ParentMailApi.Map(app);
