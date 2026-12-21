@@ -92,7 +92,42 @@ function themePicker() {
 // keeps its own colours, for the people who chose it to see better.
 let pageTeam;   // the look of the team the current page belongs to; undefined means "not set by this page"
 const lookNow = () => pageTeam || site.siteTeam || null;
-function setTeamLook(look) { pageTeam = look && (look.logo || look.main || look.second) ? look : null; paintLook(); }
+function setTeamLook(look) { pageTeam = look && (look.logo || look.main || look.second || look.style) ? look : null; paintStyles(); paintLook(); }
+// ---------- page looks ----------
+// On top of the theme, the site, the team and the gallery can each have a page look (Settings, Site and appearance; the
+// team's card on the Teams page; a gallery's Look section): colours, a background picture, fonts, corners, photo spacing,
+// and custom CSS. Each is its own stylesheet from this site, loaded in that order so the gallery's wins. The admin pages
+// never wear them (a broken custom CSS can always be fixed there), and ?nostyle on any address turns them off.
+let pageStyle = null, pageStyleSlug = null;   // the gallery's own look, on a gallery page
+const stylePreview = (() => { const v = new URLSearchParams(location.search).get('stylePreview'); return /^(site|team:\d+|gallery:\d+)$/.test(v || '') ? v : null; })();
+let previewTick = 0, previewAccent = null;
+const styleLevels = ['site', 'team', 'gallery'];
+const styleOff = () => location.pathname.split('/')[1] === 'admin' || new URLSearchParams(location.search).has('nostyle');
+function setPageStyle(ref, slug) { pageStyle = ref || null; pageStyleSlug = ref ? slug : null; paintStyles(); paintLook(); }
+function paintStyles() {
+  const want = new Map();
+  if (!styleOff()) {
+    if (site.style) want.set('site', `/style/site.css?v=${site.style.v}`);
+    const ts = pageTeam && pageTeam.style;
+    if (ts) want.set('team', `/style/team/${ts.id}.css?v=${ts.v}`);
+    if (pageStyle && pageStyleSlug) want.set('gallery', `/style/gallery/${encodeURIComponent(pageStyleSlug)}.css?v=${pageStyle.v}`);
+  }
+  // the editor's preview frame: the look being edited stands in for its saved layer (or is added, when it had none)
+  if (stylePreview) { const [scope, id] = stylePreview.split(':'); want.set(scope, `/style/preview/${scope}/${id || 0}.css?t=${previewTick}`); }
+  const have = new Map([...document.querySelectorAll('link[data-pg-style]')].map(l => [l.dataset.pgStyle, l]));
+  for (const [level, l] of have) if (!want.has(level)) l.remove();
+  for (const level of styleLevels) {
+    const href = want.get(level), old = have.get(level);
+    if (!href || (old && old.getAttribute('href') === href)) continue;
+    const l = h('link', { rel: 'stylesheet', href, 'data-pg-style': level });
+    // a changed layer swaps in once the new one has loaded, so the page never flashes without it
+    l.addEventListener('load', () => { if (old) old.remove(); paintLook(); });
+    l.addEventListener('error', () => { if (old) old.remove(); });
+    const after = styleLevels.slice(styleLevels.indexOf(level) + 1).map(x => document.querySelector(`link[data-pg-style="${x}"]`)).find(Boolean);
+    if (after) document.head.insertBefore(l, after); else document.head.append(l);
+  }
+}
+if (stylePreview) window.pgPreviewStyle = (draft) => { previewAccent = (draft && draft.accent) || null; previewTick++; paintStyles(); paintLook(); };
 function hexRgb(s) {
   s = String(s || '').trim();
   let m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(s);
@@ -125,9 +160,15 @@ function paintLook() {
   let link = document.querySelector('link[rel="icon"][data-team]');
   if (icon) { if (!link) { link = h('link', { rel: 'icon', type: 'image/png', 'data-team': '1' }); document.head.append(link); } if (link.getAttribute('href') !== icon) link.setAttribute('href', icon); }
   else if (link) link.remove();
-  if (!look || root.getAttribute('data-theme') === 'contrast') return;
+  // an accent from a page look: the gallery's beats the team's main colour, which beats the site's
+  const styled = !styleOff();
+  let siteAccent = styled && site.style ? site.style.accent : null, galleryAccent = styled && pageStyle ? pageStyle.accent : null;
+  if (stylePreview === 'site') siteAccent = previewAccent;
+  if (stylePreview && stylePreview.startsWith('gallery:')) galleryAccent = previewAccent;
+  const accent = galleryAccent || (pageTeam && pageTeam.main) || siteAccent || (look && look.main) || null;
+  if ((!look && !accent) || root.getAttribute('data-theme') === 'contrast') return;
   const bg = hexRgb(getComputedStyle(root).getPropertyValue('--bg')) || [255, 255, 255];
-  const main = hexRgb(look.main), second = hexRgb(look.second);
+  const main = hexRgb(accent), second = hexRgb(look && look.second);
   if (main) {
     const a = readableOn(main, bg);
     root.style.setProperty('--accent', rgbHex(a));
@@ -140,7 +181,7 @@ try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () =
 // after a team's look changes: the site's own team look may have changed too
 async function refreshSite() {
   const r = await api('/api/site');
-  if (r.ok) { site.siteTeam = r.data.siteTeam; paintLook(); }
+  if (r.ok) { site.siteTeam = r.data.siteTeam; site.style = r.data.style; paintStyles(); paintLook(); }
 }
 // a small round logo (or a dot in the team colour) for chips and cards
 // A roster's name for headings: the team and its season, without saying the season twice when the team's name already
@@ -335,6 +376,7 @@ async function route(force = false) {
   }
   galleryView = null; closeLightbox(); app.replaceChildren();
   document.title = site.title;
+  pageStyle = null; pageStyleSlug = null;
   setTeamLook(null);   // pages without a team of their own wear the site's team look, if one is chosen
   if (parts[0] === 'admin') {
     try { await loadAdmin(); }
@@ -1031,6 +1073,7 @@ function signInPrompt(app, title) {
 
 async function viewGallery(app, slug) {
   const r = await api('/api/g/' + encodeURIComponent(slug));
+  setPageStyle(r.ok && r.data.style ? r.data.style : null, slug);
   if (r.status === 401 && r.data && r.data.needsPassword) return passwordPrompt(app, slug, r.data.title);
   if (r.status === 401 && r.data && r.data.needsSignIn) return signInPrompt(app, r.data.title);
   if (r.status === 410) document.title = ((r.data && r.data.title) || 'Gallery') + ' - Closed';

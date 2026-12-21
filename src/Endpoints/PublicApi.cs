@@ -34,6 +34,8 @@ public static class PublicApi
             formats = ImageService.LosslessFormats,
             watermark = img.WatermarkAvailable,
             theme = settings.Theme.ForVisitors(),
+            // the site's own page look (Settings, Site and appearance): its stylesheet's version, null when none is set
+            style = settings.Style.Ref(),
             subscribe = Subscribers.Available(settings),
             privacy = settings.Privacy.Enabled ? settings.Privacy.Title : null,
             // the team whose logo and colours every page without a team of its own wears (Settings, Teams)
@@ -88,7 +90,7 @@ public static class PublicApi
                     tags = galleryTags.TryGetValue(g.Id, out var gt) ? gt : new List<string>(),
                     season = s.Season,
                     // the team chips on the home page go by name, so they cover every season of a team
-                    team = g.TeamId is { } tid && teams.TryGetValue(tid, out var tn) ? new { id = tid, name = tn.Name, season = tn.Season, logo = TeamLook.LogoUrl(tn), main = tn.MainColor.Length > 0 ? tn.MainColor : null, second = tn.SecondColor.Length > 0 ? tn.SecondColor : null } : null
+                    team = g.TeamId is { } tid && teams.TryGetValue(tid, out var tn) ? new { id = tid, name = tn.Name, season = tn.Season, logo = TeamLook.LogoUrl(tn), main = tn.MainColor.Length > 0 ? tn.MainColor : null, second = tn.SecondColor.Length > 0 ? tn.SecondColor : null, style = TeamLook.StyleRef(tn) } : null
                 }));
             return Results.Ok(list);
         });
@@ -161,7 +163,7 @@ public static class PublicApi
                 team = TeamLook.ForVisitors(followTeam),
                 game = GalleryRules.GameOut(GalleryRules.GameOf(g)),
                 schedule = followTeam is { ScheduleUrl.Length: > 0 } st ? st.ScheduleUrl : null,
-                g.Location, eventDate = g.EventDate, eventEndDate = g.EventEndDate, coverMode = g.CoverMode, shareUrl = GalleryRules.ShareUrl(g, null, settings.Email.SiteUrl, $"{ctx.Request.Scheme}://{ctx.Request.Host}"), hideRawOnly = g.HideRawOnly, layout = g.Layout.ToString().ToLowerInvariant(), allowLikes = g.AllowLikes, allowComments = g.AllowComments, allowFeedback = g.AllowFeedback, showLikeCounts = g.ShowLikeCounts || admin, links = GalleryRules.Links(g).Select(l => new { l.Label, l.Url, videoId = GalleryRules.YouTubeId(l.Url), category = GalleryRules.CategoryOf(l), button = GalleryRules.ButtonOf(l), l.Note, preview = previews && GalleryRules.CategoryOf(l) == "external" ? ExternalLinkPreviews.ForPage(cfg, l.Url) : null }), sections = layout.Select(s => new { folder = s.Folder, s.Title, count = sectionCounts.GetValueOrDefault(s.Folder), links = (s.Links ?? new()).Select(l => new { l.Label, l.Url, videoId = GalleryRules.YouTubeId(l.Url), category = GalleryRules.CategoryOf(l), button = GalleryRules.ButtonOf(l), l.Note }), game = GalleryRules.GameOut(s.Game) }), favorites = favoriteIds, favoriteName, sizes =GalleryRules.Sizes(g, cfg), formats = GalleryRules.Formats(g),
+                g.Location, eventDate = g.EventDate, eventEndDate = g.EventEndDate, coverMode = g.CoverMode, shareUrl = GalleryRules.ShareUrl(g, null, settings.Email.SiteUrl, $"{ctx.Request.Scheme}://{ctx.Request.Host}"), hideRawOnly = g.HideRawOnly, layout = g.Layout.ToString().ToLowerInvariant(), style = PageStyle.Parse(g.Style).Ref(), allowLikes = g.AllowLikes, allowComments = g.AllowComments, allowFeedback = g.AllowFeedback, showLikeCounts = g.ShowLikeCounts || admin, links = GalleryRules.Links(g).Select(l => new { l.Label, l.Url, videoId = GalleryRules.YouTubeId(l.Url), category = GalleryRules.CategoryOf(l), button = GalleryRules.ButtonOf(l), l.Note, preview = previews && GalleryRules.CategoryOf(l) == "external" ? ExternalLinkPreviews.ForPage(cfg, l.Url) : null }), sections = layout.Select(s => new { folder = s.Folder, s.Title, count = sectionCounts.GetValueOrDefault(s.Folder), links = (s.Links ?? new()).Select(l => new { l.Label, l.Url, videoId = GalleryRules.YouTubeId(l.Url), category = GalleryRules.CategoryOf(l), button = GalleryRules.ButtonOf(l), l.Note }), game = GalleryRules.GameOut(s.Game) }), favorites = favoriteIds, favoriteName, sizes =GalleryRules.Sizes(g, cfg), formats = GalleryRules.Formats(g),
                 allowDownload = g.AllowDownload,
                 allowOriginal = g.AllowDownload && !locked,
                 allowRaw = g.AllowDownload && g.AllowRaw && !locked,

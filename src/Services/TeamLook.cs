@@ -34,10 +34,13 @@ public static partial class TeamLook
     /// <summary>Where a logo is served. The file name changes with every upload, so it can be cached for good.</summary>
     public static string? LogoUrl(Team t) => IsLogoFile(t.LogoFile) ? "/team-logo/" + t.LogoFile : null;
 
-    public static bool Has(Team t) => IsLogoFile(t.LogoFile) || t.MainColor.Length > 0 || t.SecondColor.Length > 0;
+    public static bool Has(Team t) => IsLogoFile(t.LogoFile) || t.MainColor.Length > 0 || t.SecondColor.Length > 0 || t.Style.Length > 0;
+
+    /// <summary>The team's page look for visitors' pages: its id and version (see <see cref="PageStyle.Ref"/>), or null.</summary>
+    public static object? StyleRef(Team t) => PageStyle.Parse(t.Style, allowAccent: false).Ref(t.Id);
 
     /// <summary>What visitors' pages need to dress themselves in a team's look; null when the team has none set.</summary>
-    public static object? ForVisitors(Team? t) => t == null || !Has(t) ? null : new { name = t.Name, logo = LogoUrl(t), main = NullIfEmpty(t.MainColor), second = NullIfEmpty(t.SecondColor) };
+    public static object? ForVisitors(Team? t) => t == null || !Has(t) ? null : new { id = t.Id, name = t.Name, logo = LogoUrl(t), main = NullIfEmpty(t.MainColor), second = NullIfEmpty(t.SecondColor), style = StyleRef(t) };
 
     static string? NullIfEmpty(string s) => s.Length == 0 ? null : s;
 
@@ -70,7 +73,7 @@ public static partial class TeamLook
         var other = await db.Teams.AsNoTracking().Where(x => x.Id != t.Id && x.Name.ToLower() == name).OrderByDescending(x => x.CreatedAt).ToListAsync();
         var from = other.FirstOrDefault(Has);
         if (from == null) return;
-        t.LogoFile = from.LogoFile; t.MainColor = from.MainColor; t.SecondColor = from.SecondColor; t.SiteLook = from.SiteLook;
+        t.LogoFile = from.LogoFile; t.MainColor = from.MainColor; t.SecondColor = from.SecondColor; t.SiteLook = from.SiteLook; t.Style = from.Style;
     }
 
     /// <summary>Removes logo files no team uses any more (after a new upload, a removal or a deleted team).</summary>
