@@ -89,7 +89,7 @@ textarea { width: 100%; min-height: 60px; }
 
 .grid { display: flex; flex-wrap: wrap; gap: var(--grid-gap); }
 .grid::after { content: ""; flex-grow: 1000000; }
-.grid .ph { position: relative; background: var(--line); cursor: zoom-in; overflow: hidden; border-radius: 3px; }
+.grid .ph { position: relative; background: var(--line); cursor: zoom-in; overflow: hidden; border-radius: var(--radius-photo, 3px); }
 .grid .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .grid .ph.pending { outline: 3px solid #e0a800; }
 .badge { position: absolute; right: 6px; top: 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 6px; }
@@ -906,3 +906,14 @@ details.section > .help-note { margin: 0 16px 8px; }
 .season-head { display: flex; align-items: baseline; gap: 10px; }
 details.season > summary .team-badge, .season-head .team-badge { width: 24px; height: 24px; align-self: center; }
 .team-show { margin-left: 4px; }
+
+/* Page look editor (Settings, Site and appearance; a team's card; a gallery's Look section) */
+.style-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.style-editor .form1 .field { margin-bottom: 10px; }
+.style-preview { position: sticky; top: 10px; }
+.style-frame { display: block; width: 390px; max-width: 100%; height: 640px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); margin-top: 6px; }
+.style-frame.wide { width: 100%; }
+.style-image { width: 120px; height: 72px; border-radius: 6px; overflow: hidden; background: var(--line); display: flex; align-items: center; justify-content: center; flex: none; }
+.style-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
+textarea.style-css { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; min-height: 140px; }
+@media (max-width: 1000px) { .style-editor { grid-template-columns: 1fr; } .style-preview { position: static; } }

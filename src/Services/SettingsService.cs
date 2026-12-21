@@ -90,6 +90,7 @@ class AppSettings
     public FaceSearchSettings FaceSearch { get; set; } = new();
     public PresetSettings Presets { get; set; } = new();
     public BurstSettings Bursts { get; set; } = new();
+    public PageStyle Style { get; set; } = new();
 }
 
 /// <summary>App-level settings kept in DATA_DIR/settings.json (editable from the admin Settings page).</summary>
@@ -119,6 +120,7 @@ public class SettingsService
                 data.Email = (data.Email ?? new()).Sanitized();
                 data.License = (data.License ?? new()).Sanitized();
                 data.Theme = (data.Theme ?? new()).Sanitized();
+                data.Style = (data.Style ?? new()).Sanitized();
                 data.LinkPreviews = (data.LinkPreviews ?? new()).Sanitized();
                 data.Updates = (data.Updates ?? new()).Sanitized();
                 data.Privacy = (data.Privacy ?? new()).Sanitized();
@@ -212,6 +214,22 @@ public class SettingsService
     public ThemeSettings Theme
     {
         get { lock (gate) return data.Theme.Clone(); }
+    }
+
+    /// <summary>The site's own page look, under every team's and gallery's (Settings, Site and appearance).</summary>
+    public PageStyle Style
+    {
+        get { lock (gate) return data.Style.Clone(); }
+    }
+
+    public PageStyle SetStyle(PageStyle s)
+    {
+        lock (gate)
+        {
+            data.Style = s.Sanitized();
+            Save();
+            return data.Style.Clone();
+        }
     }
 
     public ThemeSettings SetTheme(ThemeSettings s)
@@ -439,6 +457,7 @@ public class SettingsService
                 if (Has("Email")) data.Email = incoming.Email.WithStoredPassword(data.Email).Sanitized();
                 if (Has("License")) data.License = incoming.License.Sanitized();
                 if (Has("Theme")) data.Theme = incoming.Theme.Sanitized();
+                if (Has("Style")) data.Style = (incoming.Style ?? new()).Sanitized();
                 if (Has("LinkPreviews")) data.LinkPreviews = incoming.LinkPreviews.Sanitized();
                 if (Has("Updates")) data.Updates = incoming.Updates.Sanitized();
                 if (Has("Privacy")) data.Privacy = incoming.Privacy.Sanitized();

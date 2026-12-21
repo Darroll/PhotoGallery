@@ -35,6 +35,8 @@ public class Team
     public string SecondColor { get; set; } = "";
     /// <summary>Use this team's logo and colours on every page, not only its galleries (the home page, search, a gallery without a team). One team at most.</summary>
     public bool SiteLook { get; set; }
+    /// <summary>The team's page look (<see cref="PageStyle"/> as JSON, empty for none). Every season shares it, like the logo.</summary>
+    public string Style { get; set; } = "";
     /// <summary>Link to this season's game schedule (the league site, TeamSnap, a shared calendar), or empty. Shown on the season's galleries.</summary>
     public string ScheduleUrl { get; set; } = "";
     /// <summary>The People group that is this season's parents' list: they get an email when one of its galleries is up (<see cref="ParentMail"/>). Null for none.</summary>
