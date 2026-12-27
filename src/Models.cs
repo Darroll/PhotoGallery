@@ -42,6 +42,8 @@ public class Gallery
     public GallerySort SortMode { get; set; } = GallerySort.Taken;
     public bool SortDesc { get; set; }
     public GalleryLayout Layout { get; set; } = GalleryLayout.Justified;
+    /// <summary>This gallery's own page look (<see cref="PageStyle"/> as JSON, empty for none), over the site's and its team's: a tournament win's background, say.</summary>
+    public string Style { get; set; } = "";
     public DateTime? EventDate { get; set; }
     /// <summary>Last day of an event that spans several days (the weekend of a tournament). Null for a one-day event.</summary>
     public DateTime? EventEndDate { get; set; }

@@ -132,13 +132,15 @@ app.Use(async (ctx, next) =>
 {
     var h = ctx.Response.Headers;
     h["X-Content-Type-Options"] = "nosniff";
-    h["X-Frame-Options"] = "DENY";
+    // the page look editor shows the page it is styling in a frame: only those pages, only from this site
+    var framed = ctx.Request.Query.ContainsKey("stylePreview");
+    h["X-Frame-Options"] = framed ? "SAMEORIGIN" : "DENY";
     h["Referrer-Policy"] = "strict-origin-when-cross-origin";
     h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()";
     h["Cross-Origin-Opener-Policy"] = "same-origin";
     if (ctx.Request.IsHttps) h["Strict-Transport-Security"] = "max-age=31536000";
     h["Content-Security-Policy"] =
-        "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+        "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; " + (framed ? "frame-ancestors 'self'" : "frame-ancestors 'none'") + "; base-uri 'none'; form-action 'self'";
     await next();
 });
 
@@ -217,6 +219,7 @@ GroupApi.Map(app);
 ParentMailApi.Map(app);
 BurstApi.Map(app);
 SlideshowApi.Map(app);
+StyleApi.Map(app);
 
 app.Run();
 

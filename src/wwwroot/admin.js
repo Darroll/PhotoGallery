@@ -507,7 +507,7 @@ async function viewSettings(app, section) {
   const main = await adminPage(app, 'settings/' + section, titles[section]);
   if (!main) return;
   if (section === 'watermark') return watermarkSection(main);
-  if (section === 'general') { main.append(siteNamePanel(), await adminPasswordPanel(), await themePanel(), homePanel(), await linkPreviewPanel(), await updatesPanel(), moveSettingsPanel()); return; }
+  if (section === 'general') { main.append(siteNamePanel(), await adminPasswordPanel(), await themePanel(), await siteLookPanel(), homePanel(), await linkPreviewPanel(), await updatesPanel(), moveSettingsPanel()); return; }
   if (section === 'review') return main.append(await captionReviewPanel());
   if (section === 'tags') return main.append(await tagPanel());
   if (section === 'groups') return main.append(await groupsPanel());
@@ -1684,6 +1684,19 @@ async function playerPageSheet(p, t) {
   load();
 }
 
+// a team's page look, loaded when its fold is opened (each editor has a live preview frame)
+function lazyLook(t) {
+  const body = h('div', {});
+  const d = h('details', { class: 'group-card season-card', 'data-remember': 'team-page-look:' + t.name.toLowerCase() },
+    h('summary', {}, h('b', { text: 'Page look' }), h('span', { class: 'muted', text: t.hasStyle ? ' set, for every season' : ' same as the site' })), body);
+  let loaded = false;
+  const load = async () => { if (loaded) return; loaded = true; body.replaceChildren(h('p', { class: 'muted', text: 'Loading...' })); body.replaceChildren(await styleEditor('team', t.id, { name: t.name })); };
+  d.addEventListener('toggle', () => { if (d.open) load(); });
+  if (d.open) load();
+  setTimeout(() => { if (d.open) load(); }, 0);
+  return d;
+}
+
 async function teamsPanel() {
   const box = h('div');
   const render = async () => {
@@ -1861,6 +1874,7 @@ async function teamsPanel() {
         h('details', { class: 'group-card season-card', 'data-remember': 'team-look:' + last.name.toLowerCase() },
           h('summary', {}, h('b', { text: 'Logo and colours' }), h('span', { class: 'muted', text: last.logo || last.mainColor ? ' for every season' : ' not set' })),
           field('', teamLookEditor(last, () => { refreshSite(); render(); }), 'The main colour is used for buttons, links and highlights on this team\'s galleries, made lighter or darker where needed so it reads well in every theme. The second colour is the stripe under the header. Every season of the team shares them.')),
+        lazyLook(last),
         ...seasons.map(editor),
         h('div', { class: 'row new-season' }, h('label', {}, 'New season ', next), h('button', { class: 'primary', text: 'Start season', onclick: start }),
           h('span', { class: 'muted', text: `Starts with the roster and jerseys of ${last.season || 'the latest season'}.` }), msg));
@@ -2351,6 +2365,17 @@ async function viewGallerySettings(app, id) {
       field('Curated filter', h('label', {}, hideRaw, ' Hide RAW frames with no edited image until the viewer turns the filter off'), 'A section (or a gallery without sections) with no edited photos yet shows its RAW frames anyway.')),
     rawLinker(g));
 
+  // --- Look (collapsed): this gallery's own page look, over the site's and its team's. It saves on its own. ---
+  const lookBody = h('div', {});
+  const lookSection = section('Look', 'Its own background, colours and fonts (a tournament win)', location.hash === '#look', lookBody);
+  let lookLoaded = false;
+  const loadLook = async () => {
+    if (lookLoaded) return; lookLoaded = true;
+    lookBody.replaceChildren(h('p', { class: 'muted', text: 'Saved with its own Save look button, not Save changes. Anything left empty keeps the look of its team (Settings, Teams, on the team\'s card) and of the site (Settings, Site and appearance).' }), await styleEditor('gallery', g.id, { name: g.title }));
+  };
+  lookSection.addEventListener('toggle', () => { if (lookSection.open) loadLook(); });
+  if (lookSection.open) loadLook();
+
   // Save says what it is doing and never fails silently: a dropped connection or a script error shows in the bar, not nowhere.
   saveBtn.onclick = async () => {
     saveBtn.disabled = true;
@@ -2413,7 +2438,7 @@ async function viewGallerySettings(app, id) {
       h('a', { class: 'btn', href: '/admin/stats?gallery=' + g.id, text: 'Statistics' }),
       h('a', { class: 'btn', href: '/g/' + encodeURIComponent(g.slug), text: 'View gallery' })),
     countsP, firstScanNote,
-    general, access, await parentMailSection(g), downloads, wmUp, favSection, commentSection, playersSection, burstSection, raw, await presetSection(g, () => dirty),
+    general, access, await parentMailSection(g), downloads, wmUp, favSection, commentSection, playersSection, burstSection, raw, lookSection, await presetSection(g, () => dirty),
     h('div', { class: 'savebar' }, saveBtn, status));
 }
 
@@ -3492,4 +3517,126 @@ function burstsManager(g) {
     list.replaceChildren(...[all, back, ...rows, strays].filter(Boolean));
   }
   return box;
+}
+
+// ---------- page looks ----------
+// The look editor for one layer: the site (id 0), a team (all its seasons) or a gallery. Every choice can be left empty to
+// keep the look of the layer under it (site, then team, then gallery). Changes show at once in the preview frame beside
+// it, which loads the real page with the unsaved look; nothing reaches visitors until Save look.
+async function styleEditor(scope, id, { name } = {}) {
+  const r = await api(`/api/admin/style/${scope}/${id}`);
+  if (!r.ok) return h('p', { class: 'err', text: 'Could not load this look.' });
+  const d = r.data;
+  let saved = d.style, image = saved.image || '', imageUrl = saved.imageUrl || null;
+  const under = scope === 'site' ? 'the theme' : scope === 'team' ? 'the site look' : d.teamName ? `${d.teamName}'s look` : 'the site look';
+  const msg = h('span', { class: 'muted', role: 'status' });
+  const cleanHex = (v) => { v = String(v || '').trim().toLowerCase(); if (v && v[0] !== '#') v = '#' + v; if (/^#[0-9a-f]{3}$/.test(v)) v = '#' + [...v.slice(1)].map(c => c + c).join(''); return /^#[0-9a-f]{6}$/.test(v) ? v : ''; };
+  const colour = (label) => {
+    const text = h('input', { type: 'text', maxlength: 7, placeholder: 'not set', title: 'Empty keeps ' + under, 'aria-label': label + ' (hex)' });
+    const pick = h('input', { type: 'color', value: '#888888', 'aria-label': label });
+    pick.addEventListener('input', () => { text.value = pick.value; changed(); });
+    text.addEventListener('input', () => { const v = cleanHex(text.value); if (v) pick.value = v; changed(); });
+    const clear = h('button', { type: 'button', class: 'kit-x', text: '×', title: 'Keep ' + under, 'aria-label': 'Clear ' + label.toLowerCase(), onclick: () => { text.value = ''; changed(); } });
+    const wrap = h('span', { class: 'look-colour' }, pick, text, clear);
+    wrap.get = () => cleanHex(text.value);
+    wrap.set = (v) => { text.value = v || ''; if (v) pick.value = v; };
+    return wrap;
+  };
+  const choice = (label, options) => {
+    const sel = h('select', { 'aria-label': label }, h('option', { value: '', text: 'Same as ' + under }), ...options.map(([v, t]) => h('option', { value: String(v), text: t })));
+    sel.addEventListener('change', () => changed());
+    return sel;
+  };
+  const bg = colour('Background colour'), header = colour('Header colour'), accent = scope === 'team' ? null : colour('Accent colour');
+  const fonts = d.fonts.map(f => [f.id, f.label]);
+  const font = choice('Font', fonts), headingFont = choice('Heading font', fonts);
+  const corners = choice('Corners', [[0, 'Square'], [4, 'Slightly round'], [10, 'Round'], [18, 'Very round'], [28, 'Pill']]);
+  const spacing = choice('Photo spacing', [[0, 'None (photos touch)'], [2, 'Tight'], [6, 'Normal'], [12, 'Roomy'], [20, 'Wide']]);
+  const fade = h('input', { type: 'range', min: 0, max: 95, step: 5, value: 55, 'aria-label': 'Fade the picture' });
+  const fadeOut = h('span', { class: 'muted' });
+  fade.addEventListener('input', () => { fadeOut.textContent = fade.value + '%'; changed(); });
+  const css = h('textarea', { class: 'style-css', rows: 8, spellcheck: 'false', placeholder: '/* Anything else, as CSS. For example:\n.gal-title { letter-spacing: .05em; text-transform: uppercase; }\n*/' });
+  css.addEventListener('input', () => changed());
+  const imgBox = h('div', { class: 'style-image' });
+  const fileIn = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  const pickImg = h('button', { type: 'button', onclick: () => fileIn.click() });
+  const dropImg = h('button', { type: 'button', class: 'danger', text: 'Remove picture', onclick: () => { image = ''; imageUrl = null; drawImage(); changed(); } });
+  const fadeRow = h('div', { class: 'row' }, h('label', {}, 'Fade ', fade), fadeOut, h('span', { class: 'muted', text: 'How much the page colour covers the picture, so text stays easy to read.' }));
+  const drawImage = () => {
+    imgBox.replaceChildren(imageUrl ? h('img', { src: imageUrl, alt: 'Background picture' }) : h('span', { class: 'muted', text: 'No picture' }));
+    pickImg.textContent = imageUrl ? 'Change picture' : 'Choose picture';
+    dropImg.classList.toggle('hidden', !imageUrl); fadeRow.hidden = !imageUrl;
+  };
+  fileIn.addEventListener('change', async () => {
+    const f = fileIn.files[0]; fileIn.value = '';
+    if (!f) return;
+    if (f.size > 20e6) { msg.textContent = 'That picture is too big. Use one under 20 MB.'; return; }
+    msg.textContent = 'Uploading the picture...';
+    const fd = new FormData(); fd.append('file', f);
+    const res = await api('/api/admin/style/image', { method: 'POST', form: fd });
+    if (!res.ok) { msg.textContent = aiErr(res); return; }
+    image = res.data.image; imageUrl = res.data.imageUrl; msg.textContent = 'Picture ready. Save look to use it.';
+    drawImage(); changed();
+  });
+  const fill = (s) => {
+    bg.set(s.background); header.set(s.header); if (accent) accent.set(s.accent);
+    font.value = s.font || ''; headingFont.value = s.headingFont || '';
+    corners.value = s.corners == null ? '' : String(s.corners); spacing.value = s.spacing == null ? '' : String(s.spacing);
+    image = s.image || ''; imageUrl = s.imageUrl || null;
+    fade.value = s.imageFade == null ? 55 : s.imageFade; fadeOut.textContent = fade.value + '%';
+    css.value = s.css || '';
+    drawImage();
+  };
+  const num = (sel) => sel.value === '' ? null : Number(sel.value);
+  const collect = () => ({
+    background: bg.get(), header: header.get(), accent: accent ? accent.get() : '', font: font.value, headingFont: headingFont.value,
+    corners: num(corners), spacing: num(spacing), image, imageFade: image ? Number(fade.value) : null, css: css.value,
+  });
+  let dirty = false, timer = null;
+  const saveBtn = h('button', { type: 'button', class: 'primary', text: 'Save look', disabled: true });
+  const undoBtn = h('button', { type: 'button', text: 'Undo changes', disabled: true, title: 'Back to the saved look' });
+  const changed = () => { dirty = true; saveBtn.disabled = false; undoBtn.disabled = false; msg.textContent = 'Not saved yet. The preview shows it.'; clearTimeout(timer); timer = setTimeout(pushPreview, 350); };
+  // the preview frame: the real page, at phone or computer width, wearing the look being edited
+  const frame = h('iframe', { class: 'style-frame', title: 'Preview', src: `${d.previewUrl}${d.previewUrl.includes('?') ? '&' : '?'}stylePreview=${scope === 'site' ? 'site' : `${scope}:${id}`}`, loading: 'lazy' });
+  const pushPreview = async () => {
+    await api(`/api/admin/style/${scope}/${id}/preview`, { method: 'PUT', body: collect() });
+    try { frame.contentWindow.pgPreviewStyle && frame.contentWindow.pgPreviewStyle(collect()); } catch { }
+  };
+  frame.addEventListener('load', () => { try { frame.contentWindow.pgPreviewStyle && frame.contentWindow.pgPreviewStyle(collect()); } catch { } });
+  const sizeBtns = [['phone', 'Phone'], ['wide', 'Computer']].map(([k, t]) => h('button', { type: 'button', class: 'player-chip' + (k === 'phone' ? ' on' : ''), text: t, 'aria-pressed': k === 'phone' ? 'true' : 'false', onclick: (e) => {
+    frame.classList.toggle('wide', k === 'wide');
+    for (const b of sizeBtns) { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', b === e.currentTarget ? 'true' : 'false'); }
+  } }));
+  const resetBtn = h('button', { type: 'button', class: 'danger', text: 'Reset', title: 'Clear every choice and the custom CSS, back to ' + under, onclick: () => {
+    if (!confirm(`Clear this look, so it is the same as ${under}? Nothing changes for visitors until you save.`)) return;
+    fill({}); changed();
+  } });
+  undoBtn.addEventListener('click', () => { fill(saved); dirty = false; saveBtn.disabled = true; undoBtn.disabled = true; msg.textContent = ''; pushPreview(); });
+  saveBtn.addEventListener('click', async () => {
+    saveBtn.disabled = true; msg.textContent = 'Saving...';
+    const res = await api(`/api/admin/style/${scope}/${id}`, { method: 'PUT', body: collect() });
+    if (!res.ok) { saveBtn.disabled = false; msg.textContent = aiErr(res); return; }
+    saved = res.data.style; dirty = false; undoBtn.disabled = true; msg.textContent = '';
+    toast((name ? name + ': ' : '') + 'look saved');
+    refreshSite();
+  });
+  fill(saved);
+  const fieldsBox = h('div', { class: 'form1' },
+    field('Background colour', bg, 'Text, cards and lines turn light or dark to suit it.'),
+    field('Background picture', h('div', {}, h('div', { class: 'row' }, imgBox, pickImg, dropImg, fileIn), fadeRow), 'A trophy, confetti, the field. It sits behind the page, under the photos. Shrunk to 2560 pixels and saved without its location.'),
+    field('Header colour', header, 'The bar across the top. Its text turns black or white to suit.'),
+    accent ? field('Accent colour', accent, scope === 'gallery' ? 'Buttons, links and highlights. Beats the team\'s main colour on this gallery.' : 'Buttons, links and highlights. A team\'s main colour beats it on that team\'s galleries.') : null,
+    field('Font', font), field('Heading font', headingFont, 'The fonts are ones phones and computers already have, so nothing is downloaded.'),
+    field('Corners', corners, 'Of cards, buttons and photos.'),
+    field('Photo spacing', spacing, 'The gap between photos in the grid.'),
+    field('Custom CSS', css, 'For anything else. It loads after the choices above. Pictures and fonts must come from this site, and scripts never run. The admin pages never use it, and adding ?nostyle to any address shows the page without it.'));
+  return h('div', { class: 'style-editor' },
+    h('div', { class: 'style-fields' }, fieldsBox, h('div', { class: 'row' }, saveBtn, undoBtn, resetBtn, msg)),
+    h('div', { class: 'style-preview' }, h('div', { class: 'row' }, h('b', { text: 'Preview' }), ...sizeBtns, h('a', { href: d.previewUrl, target: '_blank', rel: 'noopener', text: 'Open the page' })), frame));
+}
+
+async function siteLookPanel() {
+  return h('div', { class: 'panel' }, h('h3', { text: 'Site look' }),
+    h('p', { class: 'muted', text: 'Colours, a background picture, fonts and more for the whole site, on top of the theme. A team can have its own look (Settings, Teams, on its card), and a gallery can have one for a special day (its Look section). Each one wins over the one before it: site, then team, then gallery. High contrast keeps its own colours.' }),
+    await styleEditor('site', 0));
 }

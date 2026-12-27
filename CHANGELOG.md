@@ -2,6 +2,14 @@
 
 Newest first. "Needs attention" marks anything an existing user must do when updating.
 
+## 2.22.0
+
+- **Page looks for the site, each team and each gallery.** On top of the theme, you can now set a background colour, a background picture (with a fade so text stays readable), a header colour, an accent colour, a font and a heading font, how round the corners are, and the spacing between photos. Every choice can be left empty to keep the one under it, and they stack: the **site look** (Settings, Site and appearance), then a **team's look** (Settings, Teams, the team's card, **Page look**; every season shares it), then a **gallery's own look** (its new **Look** section), so a tournament win can get a celebratory background without touching the rest of the team's galleries. The accent goes gallery, then the team's main colour, then the site. High contrast keeps its own colours.
+- **Custom CSS** at each level, for anything the choices do not cover. It loads after them and after the layers under it. It is served as its own stylesheet from this site, so the page's security rules still hold: no scripts, and fonts and pictures only from this site.
+- **Live preview.** The editor shows the real page beside it, at phone or computer width, with your unsaved changes; **Save look** puts it live, **Undo changes** goes back to the saved look, **Reset** clears the look. The admin pages never wear a look, and adding `?nostyle` to any address shows the page without one, in case a custom CSS goes wrong.
+- Background pictures are shrunk to 2560 pixels and saved as a new JPEG without location data, in `DATA_DIR/style-images`. A gallery's look is only served to people who may open the gallery.
+- **Needs attention:** nothing. The database gets a new column on galleries and teams when the container starts (backed up first, as usual).
+
 ## 2.21.0
 
 - **The home page groups galleries by roster.** Each team season (as set up under **Settings, Teams**) gets its own heading, with the team's logo and its own **▶ Slideshow**, so the high school team and the club team of the same season are no longer mixed in one list. A team name that already has the season in it ("East Ridge Varsity 26/27") is not repeated; otherwise the season follows ("OCSS Clermont U15 · 26/27"). Every roster of the newest season is open; older seasons start folded. Galleries without a team are listed under the season alone, as before. With one team picked, the headings are just its seasons. With seasons turned off, the home page is still one list.
